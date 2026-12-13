@@ -5144,16 +5144,68 @@
       return false;
     }
 
+    syncDisabledDomFlag() {
+      if (!this.doc || !this.doc.documentElement) return;
+      try {
+        const rootEl = this.doc.documentElement;
+        if (!this.settings.enabled) {
+          if (typeof rootEl.setAttribute === 'function') {
+            rootEl.setAttribute('data-gmah-disabled', '1');
+          }
+          // Strip any lingering MAIN-world click/fill target tokens so in-flight scripts cannot fire
+          if (typeof this.doc.querySelectorAll === 'function') {
+            const roots = collectSearchRoots(this.doc.body || this.doc, []);
+            const tokens = queryAllFromRoots(roots, '[data-gmah-click-target],[data-gmah-fill-target]', []);
+            for (let i = 0; i < tokens.length; i++) {
+              try {
+                if (tokens[i] && typeof tokens[i].removeAttribute === 'function') {
+                  tokens[i].removeAttribute('data-gmah-click-target');
+                  tokens[i].removeAttribute('data-gmah-fill-target');
+                }
+              } catch (_) {}
+            }
+          }
+        } else if (typeof rootEl.removeAttribute === 'function') {
+          rootEl.removeAttribute('data-gmah-disabled');
+        }
+      } catch (_) {}
+    }
+
     applyEffectiveSettingsSideEffects(prevStallAlert) {
       this.refreshLocalizedTexts();
+      this.syncDisabledDomFlag();
       if (!this.settings.enabled) {
-        if (!this.stallRecovery || !this.stallRecovery.manual) {
-          this.resetStallMonitor(true);
-        }
+        this.resetStallMonitor(true);
+        this.stallRecovery = null;
+        this.stallRecoveryBlockedFp = null;
+        this.missingChipContinue = null;
+        this.pendingPromptSendVerify = null;
+        this.errorContinueFlow = null;
+        this.errorBranchFlow = null;
+        this.clickAttempts.clear();
         if (this.modelGuard && !this.modelGuard.manual) {
           this.resetModelGuardState(true);
         }
       } else {
+        if (!this.settings.autoContinue) {
+          this.missingChipContinue = null;
+          this.errorContinueFlow = null;
+          if (this.pendingPromptSendVerify && this.pendingPromptSendVerify.source === 'missing_chip') {
+            this.pendingPromptSendVerify = null;
+          }
+          for (const [el, entry] of Array.from(this.clickAttempts.entries())) {
+            if (entry && entry.kind === 'continue') {
+              this.clickAttempts.delete(el);
+            }
+          }
+        }
+        if (!this.settings.autoAllow) {
+          for (const [el, entry] of Array.from(this.clickAttempts.entries())) {
+            if (entry && entry.kind === 'allow') {
+              this.clickAttempts.delete(el);
+            }
+          }
+        }
         if (!this.settings.stallAutoRecoverEnabled && this.stallRecovery && !this.stallRecovery.manual) {
           this.stallRecovery = null;
           this.stallRecoveryBlockedFp = null;
@@ -5182,7 +5234,51 @@
       const prevStallAlert = this.settings ? this.settings.stallAlertEnabled : true;
       const prevThinkingLevel = this.globalSettings ? this.globalSettings.preferredThinkingLevel : '';
       const prevPreferredModel = this.globalSettings ? this.globalSettings.preferredModel : '';
+      const prevGlobalEnabled = this.globalSettings ? this.globalSettings.enabled : true;
+      const prevGlobalAutoContinue = this.globalSettings ? this.globalSettings.autoContinue : true;
       this.globalSettings = D.mergeSettings(Object.assign({}, this.globalSettings, partial));
+      // When the user explicitly disables the Global Master Switch or Global Auto-Continue,
+      // clear conflicting per-chat `enabled: true` / `autoContinue: true` overrides so turning off
+      // the whole extension actually stops automation everywhere instead of silently keeping a chat ON.
+      let overridesPruned = false;
+      if (
+        partial &&
+        Object.prototype.hasOwnProperty.call(partial, 'enabled') &&
+        partial.enabled === false &&
+        prevGlobalEnabled !== false &&
+        this.chatOverrides &&
+        typeof this.chatOverrides === 'object'
+      ) {
+        for (const k of Object.keys(this.chatOverrides)) {
+          const ov = this.chatOverrides[k];
+          if (ov && typeof ov === 'object' && ov.enabled === true) {
+            delete ov.enabled;
+            if (typeof D.hasChatOverrideChanges === 'function' && !D.hasChatOverrideChanges(ov)) {
+              delete this.chatOverrides[k];
+            }
+            overridesPruned = true;
+          }
+        }
+      }
+      if (
+        partial &&
+        Object.prototype.hasOwnProperty.call(partial, 'autoContinue') &&
+        partial.autoContinue === false &&
+        prevGlobalAutoContinue !== false &&
+        this.chatOverrides &&
+        typeof this.chatOverrides === 'object'
+      ) {
+        for (const k of Object.keys(this.chatOverrides)) {
+          const ov = this.chatOverrides[k];
+          if (ov && typeof ov === 'object' && ov.autoContinue === true) {
+            delete ov.autoContinue;
+            if (typeof D.hasChatOverrideChanges === 'function' && !D.hasChatOverrideChanges(ov)) {
+              delete this.chatOverrides[k];
+            }
+            overridesPruned = true;
+          }
+        }
+      }
       if (
         this.globalSettings.preferredThinkingLevel !== prevThinkingLevel ||
         this.globalSettings.preferredModel !== prevPreferredModel
@@ -5195,6 +5291,9 @@
       this.applyEffectiveSettingsSideEffects(prevStallAlert);
       if (persist && this.onSettingsSave) {
         this.onSettingsSave(this.globalSettings);
+      }
+      if (persist && overridesPruned && this.onChatOverridesSave) {
+        this.onChatOverridesSave(this.chatOverrides, null);
       }
       if (!this.reconcileBreakerWithSettings()) {
         this.emitState();
@@ -8848,7 +8947,10 @@
         };
       }
 
-      // 6. Priority 2 -> Dismiss error banner (if present) and send "继续" via composer
+      // 6. Priority 2 -> Dismiss error banner (if present) and send "继续" via composer (only when autoContinue is ON)
+      if (!this.settings.autoContinue) {
+        return null;
+      }
       if (errInfo.dismissBtn) {
         this.clickFn(errInfo.dismissBtn, this.win, 1, this.randomFn);
         if (isBgNow) {
@@ -9525,7 +9627,11 @@
     stepPendingPromptSendVerify(now, turns, searchRoots, userQueries) {
       const v = this.pendingPromptSendVerify;
       if (!v) return null;
-      if (!this.settings.enabled || this.circuitBreaker.tripped) {
+      if (
+        !this.settings.enabled ||
+        this.circuitBreaker.tripped ||
+        (v.source === 'missing_chip' && !this.settings.autoContinue)
+      ) {
         this.pendingPromptSendVerify = null;
         return null;
       }
@@ -10490,13 +10596,39 @@
       doc: document,
       win: window,
       ignoreStaleInitialContinue: true,
+      // Never start with default enabled:true before persisted chrome.storage.local settings load!
+      settings: hasChromeStorage ? { enabled: false } : undefined,
+      clickFn: (el, win, attempt, randomFn) => {
+        if (!isContextAlive()) return false;
+        const isManualInFlight = Boolean(
+          (engine.stallRecovery && engine.stallRecovery.manual) ||
+            (engine.modelGuard && engine.modelGuard.manual)
+        );
+        if (!isManualInFlight && !engine.settings.enabled) return false;
+        return defaultClickElement(el, win, attempt, randomFn);
+      },
+      fillInputFn: (el, text, doc, win) => {
+        if (!isContextAlive()) return false;
+        const isManualInFlight = Boolean(engine.stallRecovery && engine.stallRecovery.manual);
+        if (!isManualInFlight && !engine.settings.enabled) return false;
+        return defaultFillPromptInput(el, text, doc, win);
+      },
       onSettingsSave: saveSettings,
       onChatOverridesSave: saveChatOverrides,
       onStatsSave: saveStats,
       onMainWorldClick: (payload) => {
+        if (!isContextAlive()) return;
+        const isManualInFlight = Boolean(
+          (engine.stallRecovery && engine.stallRecovery.manual) ||
+            (engine.modelGuard && engine.modelGuard.manual)
+        );
+        if (!isManualInFlight && !engine.settings.enabled) return;
         sendToBackground(Object.assign({ type: 'GMAH_MAIN_WORLD_CLICK' }, payload || {}));
       },
       onMainWorldFillPrompt: (payload) => {
+        if (!isContextAlive()) return;
+        const isManualInFlight = Boolean(engine.stallRecovery && engine.stallRecovery.manual);
+        if (!isManualInFlight && !engine.settings.enabled) return;
         sendToBackground(Object.assign({ type: 'GMAH_MAIN_WORLD_FILL_PROMPT' }, payload || {}));
       },
       onStallAlert: (payload) => {
@@ -10771,54 +10903,96 @@
       hud.mount();
     }
 
+    // Detect if a second duplicate copy of this extension (e.g. unpacked + store/zip install) is also mounted on this page
+    const myExtId =
+      typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.id === 'string'
+        ? chrome.runtime.id
+        : '';
+    let duplicateExtDetected = false;
+    try {
+      const rootEl = document && document.documentElement;
+      if (rootEl && myExtId && typeof rootEl.getAttribute === 'function') {
+        const prevExtId = rootEl.getAttribute('data-gmah-ext-id') || '';
+        if (prevExtId && prevExtId !== myExtId) {
+          duplicateExtDetected = true;
+        }
+        if (typeof rootEl.setAttribute === 'function') {
+          rootEl.setAttribute('data-gmah-ext-id', myExtId);
+        }
+      }
+    } catch (_) {}
+
     // Load initial persisted settings, per-chat overrides & stats
     if (hasChromeStorage) {
-      let settingsInitTimer = setTimeout(() => {
-        if (!settingsReady && isContextAlive()) {
-          settingsReady = true;
-          syncBackgroundKeepaliveLock();
-          if (canRunScanInCurrentVisibility()) {
-            runScanAndSchedule();
+      let settingsRetryTimer = null;
+      const loadInitialPersistedState = (attempt) => {
+        if (!isContextAlive() || settingsReady) return;
+        try {
+          const chatOverridesKey = D.CHAT_OVERRIDES_KEY || 'gmah_chat_overrides_v1';
+          chrome.storage.local.get([D.STORAGE_KEY, D.STATS_KEY, chatOverridesKey], (res) => {
+            if (settingsRetryTimer) {
+              clearTimeout(settingsRetryTimer);
+              settingsRetryTimer = null;
+            }
+            if (!isContextAlive() || settingsReady) return;
+            const migratedRes = D.migrateStoredSettings(res && res[D.STORAGE_KEY]);
+            engine.globalSettings = migratedRes.settings;
+            engine.chatOverrides =
+              typeof D.sanitizeChatOverridesMap === 'function'
+                ? D.sanitizeChatOverridesMap(res && res[chatOverridesKey])
+                : {};
+            engine.recomputeEffectiveSettings();
+            engine.applyEffectiveSettingsSideEffects(true);
+            if (migratedRes.migrated) {
+              saveSettings(engine.globalSettings);
+            }
+            if (res && res[D.STATS_KEY]) {
+              engine.stats = D.normalizeStats(res[D.STATS_KEY]);
+            }
+            const curChatOverride = engine.getCurrentChatOverride();
+            if (curChatOverride && curChatOverride.emergencyStopped === true) {
+              engine.tripBreaker('emergency_stop', null, 'breakerReasonEmergency');
+              engine.addLog(engine.tr('logChatEmergencyRestored'));
+            }
+            settingsReady = true;
+            syncBackgroundKeepaliveLock();
+            engine.markExistingContinueCandidatesSeen();
+            engine.addLog(engine.tr('logReady'));
+            if (duplicateExtDetected) {
+              engine.addLog('⚠️ 检测到 Chrome 安装了两份本插件副本，请在 chrome://extensions 中关闭或卸载重复副本');
+              if (hud && typeof hud.showToast === 'function') {
+                hud.showToast({
+                  title: '⚠️ 检测到重复安装的插件副本',
+                  detail: '请在 chrome://extensions 中检查并移除多余的旧副本，避免关闭一个后另一个仍在运行',
+                  tone: 'warn',
+                  durationMs: 7000
+                });
+              }
+            }
+            engine.emitState();
+            if (canRunScanInCurrentVisibility() && engine.settings.enabled) {
+              runScanAndSchedule();
+            }
+          });
+          // If chrome.storage.local.get did not respond within 1.5s, retry ONCE rather than
+          // blindly flipping settingsReady=true with default enabled=true!
+          if (attempt === 0) {
+            settingsRetryTimer = setTimeout(() => {
+              settingsRetryTimer = null;
+              if (!settingsReady && isContextAlive()) {
+                loadInitialPersistedState(1);
+              }
+            }, 1500);
           }
+        } catch (_) {
+          teardownStaleContext();
         }
-      }, 1500);
+      };
+
+      loadInitialPersistedState(0);
+
       try {
         const chatOverridesKey = D.CHAT_OVERRIDES_KEY || 'gmah_chat_overrides_v1';
-        chrome.storage.local.get([D.STORAGE_KEY, D.STATS_KEY, chatOverridesKey], (res) => {
-          if (settingsInitTimer) {
-            clearTimeout(settingsInitTimer);
-            settingsInitTimer = null;
-          }
-          if (!isContextAlive()) return;
-          const migratedRes = D.migrateStoredSettings(res && res[D.STORAGE_KEY]);
-          engine.globalSettings = migratedRes.settings;
-          engine.chatOverrides =
-            typeof D.sanitizeChatOverridesMap === 'function'
-              ? D.sanitizeChatOverridesMap(res && res[chatOverridesKey])
-              : {};
-          engine.recomputeEffectiveSettings();
-          engine.refreshLocalizedTexts();
-          if (migratedRes.migrated) {
-            saveSettings(engine.globalSettings);
-          }
-          if (res && res[D.STATS_KEY]) {
-            engine.stats = D.normalizeStats(res[D.STATS_KEY]);
-          }
-          const curChatOverride = engine.getCurrentChatOverride();
-          if (curChatOverride && curChatOverride.emergencyStopped === true) {
-            engine.tripBreaker('emergency_stop', null, 'breakerReasonEmergency');
-            engine.addLog(engine.tr('logChatEmergencyRestored'));
-          }
-          settingsReady = true;
-          syncBackgroundKeepaliveLock();
-          engine.markExistingContinueCandidatesSeen();
-          engine.addLog(engine.tr('logReady'));
-          engine.emitState();
-          if (canRunScanInCurrentVisibility()) {
-            runScanAndSchedule();
-          }
-        });
-
         chrome.storage.onChanged.addListener((changes, area) => {
           if (!isContextAlive() || area !== 'local') return;
           let uiStateChanged = false;
@@ -10827,6 +11001,12 @@
             engine.globalSettings = D.mergeSettings(changes[D.STORAGE_KEY].newValue);
             engine.recomputeEffectiveSettings();
             engine.applyEffectiveSettingsSideEffects(oldAlert);
+            if (!engine.settings.enabled) {
+              if (scanTimer) {
+                clearTimeout(scanTimer);
+                scanTimer = null;
+              }
+            }
             if (!engine.settings.enabled || (oldAlert && !engine.settings.stallAlertEnabled)) {
               sendToBackground({ type: 'GMAH_CLEAR_ALL_STALL_NOTIFICATIONS' });
             }
@@ -10835,6 +11015,10 @@
           }
           if (changes[chatOverridesKey]) {
             engine.setChatOverridesMap(changes[chatOverridesKey].newValue || {});
+            if (!engine.settings.enabled && scanTimer) {
+              clearTimeout(scanTimer);
+              scanTimer = null;
+            }
             syncBackgroundKeepaliveLock();
             uiStateChanged = true;
           }
@@ -11260,6 +11444,21 @@
       if (contextInvalidated) return;
       contextInvalidated = true;
       releaseBackgroundKeepaliveLock();
+      try {
+        if (document && document.documentElement) {
+          if (typeof document.documentElement.setAttribute === 'function') {
+            document.documentElement.setAttribute('data-gmah-disabled', '1');
+          }
+          if (
+            myExtId &&
+            typeof document.documentElement.getAttribute === 'function' &&
+            document.documentElement.getAttribute('data-gmah-ext-id') === myExtId &&
+            typeof document.documentElement.removeAttribute === 'function'
+          ) {
+            document.documentElement.removeAttribute('data-gmah-ext-id');
+          }
+        }
+      } catch (_) {}
       if (observer) {
         try { observer.disconnect(); } catch (_) {}
         observer = null;

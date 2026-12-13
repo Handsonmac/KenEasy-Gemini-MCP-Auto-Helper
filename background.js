@@ -36,6 +36,14 @@
   function mainWorldClickByToken(token, attempt, kind) {
     try {
       if (typeof token !== 'string' || !token) return { clicked: false, reason: 'invalid_token' };
+      if (
+        document &&
+        document.documentElement &&
+        typeof document.documentElement.getAttribute === 'function' &&
+        document.documentElement.getAttribute('data-gmah-disabled') === '1'
+      ) {
+        return { clicked: false, reason: 'extension_disabled' };
+      }
       const selector = `[data-gmah-click-target="${token.replace(/["\\]/g, '')}"]`;
       const visited = new Set();
       const findInRoot = (rootNode, depth) => {
@@ -291,6 +299,14 @@
     try {
       const cleanText = typeof text === 'string' ? text.trim() : '';
       if (!cleanText) return { filled: false, sent: false, reason: 'empty_text' };
+      if (
+        document &&
+        document.documentElement &&
+        typeof document.documentElement.getAttribute === 'function' &&
+        document.documentElement.getAttribute('data-gmah-disabled') === '1'
+      ) {
+        return { filled: false, sent: false, reason: 'extension_disabled' };
+      }
 
       const visited = new Set();
       const findBySelector = (rootNode, sel, depth) => {
@@ -808,6 +824,28 @@
         const effEnabled = typeof ov.enabled === 'boolean' ? ov.enabled : settings.enabled;
         const effBg = typeof ov.backgroundMode === 'boolean' ? ov.backgroundMode : settings.backgroundMode;
         if (effEnabled && effBg) return true;
+      }
+      return false;
+    }
+
+    function isTabEnabled(tabUrl) {
+      if (typeof tabUrl === 'string' && tabUrl && D && typeof D.extractConversationKey === 'function') {
+        const chatKey = D.extractConversationKey(tabUrl);
+        if (chatKey && chatOverrides && chatOverrides[chatKey]) {
+          const ov = chatOverrides[chatKey];
+          if (ov.emergencyStopped === true) return false;
+          return typeof ov.enabled === 'boolean' ? ov.enabled : Boolean(settings.enabled);
+        }
+        return Boolean(settings.enabled);
+      }
+      if (settings.enabled) return true;
+      if (chatOverrides && typeof chatOverrides === 'object') {
+        for (const key of Object.keys(chatOverrides)) {
+          const ov = chatOverrides[key];
+          if (ov && typeof ov === 'object' && ov.emergencyStopped !== true && ov.enabled === true) {
+            return true;
+          }
+        }
       }
       return false;
     }
@@ -1855,10 +1893,27 @@
         });
         return true;
       } else if (msg.type === 'GMAH_MAIN_WORLD_CLICK' && typeof tabId === 'number') {
-        executeMainWorldClick(tabId, msg.token, msg.attempt, sendResponse, msg.kind);
+        withLoadedSettings(() => {
+          const isManualKind =
+            msg.kind === 'stop' ||
+            msg.kind === 'stop_confirm' ||
+            msg.kind === 'model_trigger' ||
+            msg.kind === 'model_option';
+          if (!isManualKind && !isTabEnabled(tabUrl)) {
+            if (typeof sendResponse === 'function') sendResponse({ ok: false, reason: 'disabled' });
+            return;
+          }
+          executeMainWorldClick(tabId, msg.token, msg.attempt, sendResponse, msg.kind);
+        });
         return true;
       } else if (msg.type === 'GMAH_MAIN_WORLD_FILL_PROMPT' && typeof tabId === 'number') {
-        executeMainWorldFillPrompt(tabId, msg.token, msg.text, msg.autoSend, sendResponse);
+        withLoadedSettings(() => {
+          if (!isTabEnabled(tabUrl)) {
+            if (typeof sendResponse === 'function') sendResponse({ ok: false, reason: 'disabled' });
+            return;
+          }
+          executeMainWorldFillPrompt(tabId, msg.token, msg.text, msg.autoSend, sendResponse);
+        });
         return true;
       } else if (msg.type === 'GMAH_OPEN_POPUP') {
         openDetailedSettingsPopup(sender && sender.tab ? sender.tab : null, sendResponse);
@@ -1953,9 +2008,24 @@
             scheduleDelayedTick(tabId, msg.delayMs, msg.reason || 'scheduled');
           });
         } else if (msg.type === 'GMAH_MAIN_WORLD_CLICK') {
-          executeMainWorldClick(tabId, msg.token, msg.attempt, null, msg.kind);
+          withLoadedSettings(() => {
+            const meta = portMeta.get(tabId);
+            const resolvedUrl = (meta && meta.url) || senderUrl || '';
+            const isManualKind =
+              msg.kind === 'stop' ||
+              msg.kind === 'stop_confirm' ||
+              msg.kind === 'model_trigger' ||
+              msg.kind === 'model_option';
+            if (!isManualKind && !isTabEnabled(resolvedUrl)) return;
+            executeMainWorldClick(tabId, msg.token, msg.attempt, null, msg.kind);
+          });
         } else if (msg.type === 'GMAH_MAIN_WORLD_FILL_PROMPT') {
-          executeMainWorldFillPrompt(tabId, msg.token, msg.text, msg.autoSend, null);
+          withLoadedSettings(() => {
+            const meta = portMeta.get(tabId);
+            const resolvedUrl = (meta && meta.url) || senderUrl || '';
+            if (!isTabEnabled(resolvedUrl)) return;
+            executeMainWorldFillPrompt(tabId, msg.token, msg.text, msg.autoSend, null);
+          });
         } else if (msg.type === 'GMAH_OPEN_POPUP') {
           openDetailedSettingsPopup(port.sender && port.sender.tab ? port.sender.tab : null, null);
         } else if (msg.type === 'GMAH_STALL_ALERT') {

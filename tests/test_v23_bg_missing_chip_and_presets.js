@@ -2512,6 +2512,177 @@ function runTests(test) {
       assert.strictEqual(contBtn.clickCount, 1);
     }
   });
+
+  test('v3.1.0 strict kill-switch: disabling extension or Auto-Continue immediately stops all flows, prunes per-chat overrides & blocks MAIN-world clicks', () => {
+    const ORIGIN = 'https://gemini.google.com';
+    // 1) Turning global enabled=false prunes conflicting per-chat enabled:true override, clears in-flight flows, sets data-gmah-disabled="1" & strips tokens
+    {
+      const { doc, win } = createEnv(`${ORIGIN}/app/kill-switch-chat`);
+      let now = 3600000;
+      const turn = doc.createElement('model-response', { text: '请回复「继续」' });
+      const contBtn = doc.createElement('button', { text: '继续' });
+      contBtn.setAttribute('data-gmah-click-target', 'tok_stale_1');
+      turn.appendChild(contBtn);
+      doc.body.appendChild(turn);
+      const { editor, sendBtn } = addComposer(doc);
+      editor.setAttribute('data-gmah-fill-target', 'tok_fill_1');
+
+      const engine = new GmahEngine({
+        doc,
+        win,
+        now: () => now,
+        settings: { enabled: true, autoContinue: true, humanPacingEnabled: false },
+        chatOverrides: {
+          'chat:kill-switch-chat': { enabled: true, autoContinue: true, updatedAt: now }
+        }
+      });
+
+      // Seed in-flight queues
+      engine.missingChipContinue = { phase: 'sending', fp: 'fp1', phaseAt: now, promptText: '继续', inputEl: editor };
+      engine.pendingPromptSendVerify = { promptText: '继续', inputEl: editor, sentAt: now - 2000, attempts: 0, prevQueryCount: 0, fp: 'fp1', source: 'missing_chip' };
+      engine.errorContinueFlow = { phase: 'sending', promptText: '继续', inputEl: editor, phaseAt: now };
+
+      // User disables global master switch -> MUST stop this chat immediately even though chatOverride had enabled:true!
+      engine.updateSettings({ enabled: false }, true);
+      assert.strictEqual(engine.settings.enabled, false, 'Global enabled=false must override/prune per-chat enabled:true');
+      assert.strictEqual(engine.missingChipContinue, null);
+      assert.strictEqual(engine.pendingPromptSendVerify, null);
+      assert.strictEqual(engine.errorContinueFlow, null);
+      assert.strictEqual(doc.documentElement.getAttribute('data-gmah-disabled'), '1');
+      assert.strictEqual(contBtn.getAttribute('data-gmah-click-target'), null, 'Lingering click target token must be stripped');
+      assert.strictEqual(editor.getAttribute('data-gmah-fill-target'), null, 'Lingering fill target token must be stripped');
+
+      now += 2000;
+      const rDisabled = engine.scanOnce();
+      assert.strictEqual(rDisabled.action, 'noop');
+      assert.strictEqual(rDisabled.reason, 'disabled');
+      assert.strictEqual(contBtn.clickCount, 0);
+      assert.strictEqual(sendBtn.clickCount, 0);
+    }
+
+    // 2) Turning global autoContinue=false prunes per-chat autoContinue:true, clears missingChipContinue/pendingPromptSendVerify & stops error-banner "继续"
+    {
+      const { doc, win } = createEnv(`${ORIGIN}/app/kill-continue-chat`);
+      let now = 3700000;
+      const snack = doc.createElement('mat-snack-bar-container', { text: '出了点问题，请稍后重试' });
+      doc.body.appendChild(snack);
+      const { editor, sendBtn } = addComposer(doc);
+
+      const engine = new GmahEngine({
+        doc,
+        win,
+        now: () => now,
+        settings: { enabled: true, autoContinue: true, autoErrorRecoverEnabled: true, humanPacingEnabled: false },
+        chatOverrides: {
+          'chat:kill-continue-chat': { autoContinue: true, updatedAt: now }
+        }
+      });
+      engine.missingChipContinue = { phase: 'sending', fp: 'fp2', phaseAt: now, promptText: '继续', inputEl: editor };
+      engine.pendingPromptSendVerify = { promptText: '继续', inputEl: editor, sentAt: now - 2000, attempts: 0, prevQueryCount: 0, fp: 'fp2', source: 'missing_chip' };
+
+      engine.updateSettings({ autoContinue: false }, true);
+      assert.strictEqual(engine.settings.autoContinue, false);
+      assert.strictEqual(engine.missingChipContinue, null);
+      assert.strictEqual(engine.pendingPromptSendVerify, null);
+
+      const rErr = engine.scanOnce();
+      assert.strictEqual(rErr.action, 'noop');
+      assert.strictEqual(rErr.reason, 'auto_continue_off');
+      assert.strictEqual(editor.textContent, '', 'Error fallback must NOT type "继续" when autoContinue is OFF');
+      assert.strictEqual(sendBtn.clickCount, 0);
+    }
+
+    // 3) MAIN-world click & fill helpers refuse execution when data-gmah-disabled="1" is set on <html>
+    {
+      const { doc, win } = createEnv(`${ORIGIN}/app/mw-disabled-guard`);
+      doc.documentElement.setAttribute('data-gmah-disabled', '1');
+      const btn = doc.createElement('button', { text: '继续' });
+      btn.setAttribute('data-gmah-click-target', 'tok_blocked');
+      doc.body.appendChild(btn);
+      const { editor, sendBtn } = addComposer(doc);
+      editor.setAttribute('data-gmah-fill-target', 'tok_fill_blocked');
+
+      const prevDoc = global.document;
+      const prevWin = global.window;
+      global.document = doc;
+      global.window = win;
+      try {
+        const clickRes = mainWorldClickByToken('tok_blocked', 1, 'continue');
+        assert.strictEqual(clickRes.clicked, false);
+        assert.strictEqual(clickRes.reason, 'extension_disabled');
+        assert.strictEqual(btn.clickCount, 0);
+
+        const fillRes = mainWorldFillPromptByToken('tok_fill_blocked', '继续', true);
+        assert.strictEqual(fillRes.filled, false);
+        assert.strictEqual(fillRes.sent, false);
+        assert.strictEqual(fillRes.reason, 'extension_disabled');
+        assert.strictEqual(sendBtn.clickCount, 0);
+      } finally {
+        global.document = prevDoc;
+        global.window = prevWin;
+      }
+    }
+
+    // 4) background.js blocks GMAH_MAIN_WORLD_CLICK (continue/allow) & GMAH_MAIN_WORLD_FILL_PROMPT when extension is disabled
+    {
+      let executeScriptCalls = 0;
+      let msgHandler = null;
+      const mockApi = {
+        runtime: {
+          lastError: null,
+          onMessage: { addListener: (fn) => { msgHandler = fn; } },
+          onConnect: { addListener: () => {} },
+          onInstalled: { addListener: () => {} },
+          onStartup: { addListener: () => {} }
+        },
+        storage: {
+          local: {
+            get: (_k, cb) => cb({ [D.STORAGE_KEY]: { enabled: false, backgroundMode: false } }),
+            set: (_v, cb) => { if (cb) cb(); }
+          },
+          onChanged: { addListener: () => {} }
+        },
+        tabs: {
+          query: (_q, cb) => cb([]),
+          onUpdated: { addListener: () => {} },
+          onActivated: { addListener: () => {} },
+          onRemoved: { addListener: () => {} }
+        },
+        windows: { onFocusChanged: { addListener: () => {} } },
+        alarms: { create: () => {}, clear: () => {}, onAlarm: { addListener: () => {} } },
+        scripting: {
+          executeScript: (_opts, cb) => {
+            executeScriptCalls += 1;
+            if (cb) cb([{ result: { clicked: true } }]);
+          }
+        }
+      };
+
+      const bg = createBackgroundController(mockApi, { setIntervalFn: () => 1, clearIntervalFn: () => {}, setTimeoutFn: () => 1, clearTimeoutFn: () => {} });
+      bg.init();
+      assert.ok(typeof msgHandler === 'function');
+
+      let respClick = null;
+      msgHandler(
+        { type: 'GMAH_MAIN_WORLD_CLICK', token: 't1', attempt: 1, kind: 'continue' },
+        { tab: { id: 9, url: `${ORIGIN}/app/disabled-tab` } },
+        (r) => { respClick = r; }
+      );
+      assert.strictEqual(respClick.ok, false);
+      assert.strictEqual(respClick.reason, 'disabled');
+      assert.strictEqual(executeScriptCalls, 0, 'Background must NEVER execute MAIN-world continue click while disabled');
+
+      let respFill = null;
+      msgHandler(
+        { type: 'GMAH_MAIN_WORLD_FILL_PROMPT', token: 't2', text: '继续', autoSend: true },
+        { tab: { id: 9, url: `${ORIGIN}/app/disabled-tab` } },
+        (r) => { respFill = r; }
+      );
+      assert.strictEqual(respFill.ok, false);
+      assert.strictEqual(respFill.reason, 'disabled');
+      assert.strictEqual(executeScriptCalls, 0, 'Background must NEVER execute MAIN-world fill/send while disabled');
+    }
+  });
 }
 
 module.exports = { runTests };

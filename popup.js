@@ -1004,6 +1004,29 @@
       const enabledEl = byId('enabled');
       if (enabledEl) {
         enabledEl.addEventListener('change', () => {
+          const turningOff = !enabledEl.checked;
+          if (turningOff && api && api.storage && api.storage.local && typeof api.storage.local.get === 'function') {
+            const ovKey = D.CHAT_OVERRIDES_KEY || 'gmah_chat_overrides_v1';
+            api.storage.local.get([ovKey], (res) => {
+              const map =
+                typeof D.sanitizeChatOverridesMap === 'function'
+                  ? D.sanitizeChatOverridesMap(res && res[ovKey])
+                  : Object.assign({}, (res && res[ovKey]) || {});
+              let changed = false;
+              for (const k of Object.keys(map)) {
+                if (map[k] && map[k].enabled === true) {
+                  delete map[k].enabled;
+                  if (typeof D.hasChatOverrideChanges === 'function' && !D.hasChatOverrideChanges(map[k])) {
+                    delete map[k];
+                  }
+                  changed = true;
+                }
+              }
+              if (changed) {
+                api.storage.local.set({ [ovKey]: map });
+              }
+            });
+          }
           saveSettings(null, enabledEl.checked ? tr('toastEnabledOn') : tr('toastEnabledOff'));
         });
       }
