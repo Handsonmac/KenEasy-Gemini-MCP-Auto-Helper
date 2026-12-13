@@ -2438,6 +2438,167 @@ function runTests(test) {
     }
     void ui;
   });
+
+  test('v3.1.0 thinking level display & reliable enforcement: HUD pill shows model + level, and pill without level text still switches to High', () => {
+    // 1. Gemini pill shows ONLY "4 Neon" (no thinking level in pill text) & menu items lack aria-checked ->
+    //    setting preferredThinkingLevel='High' MUST open menu, open "Thinking level ▸" with descriptive options ("High (Recommended)"), click High, and NOT loop!
+    const { doc, win } = createEnv();
+    let activeLevel = 'Medium';
+    let mainMenu = null;
+    let subMenu = null;
+
+    const wrap = doc.createElement('bard-mode-switcher');
+    const triggerBtn = doc.createElement('button', {
+      attrs: { 'data-test-id': 'bard-mode-menu-button', 'aria-haspopup': 'menu' },
+      text: '4 Neon'
+    });
+    wrap.appendChild(triggerBtn);
+    doc.body.appendChild(wrap);
+
+    const closeAll = () => {
+      if (subMenu && subMenu.parentNode) subMenu.remove();
+      if (mainMenu && mainMenu.parentNode) mainMenu.remove();
+      subMenu = null;
+      mainMenu = null;
+      triggerBtn.setAttribute('aria-expanded', 'false');
+    };
+
+    const openSubmenu = (subTriggerBtn) => {
+      if (subMenu && subMenu.parentNode) subMenu.remove();
+      subMenu = doc.createElement('div', {
+        id: 'desc-thinking-sub',
+        className: 'mat-mdc-menu-panel',
+        attrs: { role: 'menu' }
+      });
+      subTriggerBtn.setAttribute('aria-controls', 'desc-thinking-sub');
+      const levelEntries = [
+        { key: 'Low', label: 'Low (Faster)' },
+        { key: 'Medium', label: 'Medium (Balanced)' },
+        { key: 'High', label: 'High (Recommended)' },
+        { key: 'XHigh', label: 'XHigh (Max)' }
+      ];
+      for (const entry of levelEntries) {
+        const b = doc.createElement('button', {
+          className: 'mat-mdc-menu-item',
+          attrs: { role: 'menuitemradio', 'aria-checked': entry.key === activeLevel ? 'true' : 'false' },
+          text: entry.label
+        });
+        b.addEventListener('click', () => {
+          activeLevel = entry.key;
+          closeAll();
+        });
+        subMenu.appendChild(b);
+      }
+      doc.body.appendChild(subMenu);
+    };
+
+    const openMain = () => {
+      closeAll();
+      triggerBtn.setAttribute('aria-expanded', 'true');
+      mainMenu = doc.createElement('bard-mode-switcher-menu', {
+        className: 'mat-mdc-menu-panel',
+        attrs: { role: 'menu' }
+      });
+      // Intentionally omit aria-checked on model items to verify trigger-label fallback!
+      const mBtn = doc.createElement('button', {
+        className: 'mat-mdc-menu-item bard-mode-list-button',
+        attrs: { role: 'menuitem' }
+      });
+      mBtn.appendChild(doc.createElement('div', { className: 'mode-title', text: 'Deeper analysis' }));
+      mBtn.appendChild(doc.createElement('div', { className: 'mode-desc', text: '4 Neon' }));
+      mainMenu.appendChild(mBtn);
+
+      const subTrig = doc.createElement('button', {
+        className: 'mat-mdc-menu-item mat-mdc-menu-item-submenu-trigger',
+        attrs: { role: 'menuitem', 'aria-haspopup': 'menu' },
+        text: `Thinking level · ${activeLevel}`
+      });
+      subTrig.addEventListener('click', () => openSubmenu(subTrig));
+      mainMenu.appendChild(subTrig);
+      doc.body.appendChild(mainMenu);
+    };
+
+    triggerBtn.addEventListener('click', () => {
+      if (mainMenu) closeAll();
+      else openMain();
+    });
+
+    const toasts = [];
+    let now = 300000;
+    const engine = new GmahEngine({
+      doc,
+      win,
+      now: () => now,
+      settings: {
+        enabled: true,
+        autoContinue: false,
+        modelLockEnabled: true,
+        preferredModel: '4 Neon',
+        preferredThinkingLevel: 'High'
+      },
+      onActionToast: (t) => toasts.push(t)
+    });
+
+    // Must open menu even though trigger text "4 Neon" has no thinking level text yet!
+    const rOpen = engine.scanOnce();
+    assert.strictEqual(rOpen.action, 'model_switch_open', 'Must open menu to enforce High when pill omits thinking level');
+    now += 400;
+    const rSub = engine.scanOnce();
+    assert.strictEqual(rSub.action, 'model_switch_thinking_open', 'Must recognize active model via trigger and open Thinking level submenu');
+    now += 400;
+    const rPick = engine.scanOnce();
+    assert.strictEqual(rPick.action, 'model_switch_thinking_level', 'Must recognize descriptive thinking-level options like "High (Recommended)"');
+    assert.strictEqual(activeLevel, 'High');
+    now += 600;
+    const rDone = engine.scanOnce();
+    assert.strictEqual(rDone.action, 'model_switched');
+    assert.strictEqual(engine.detectedThinkingLevel, 'High');
+    assert.ok(
+      toasts.some((t) => t.title.includes('High')),
+      'Model switch toast must include applied thinking level'
+    );
+
+    // Subsequent scans must NOT reopen menu once High is verified!
+    const clicksAfter = triggerBtn.clickCount;
+    now += 60000;
+    assert.strictEqual(engine.scanOnce().action, 'noop');
+    assert.strictEqual(triggerBtn.clickCount, clicksAfter, 'Must not reopen menu after thinking level is verified');
+
+    // 2. HUD btnModelPick & model panel status bar display both model AND thinking level!
+    const prevDoc = global.document;
+    const prevWin = global.window;
+    global.document = doc;
+    global.window = win;
+    try {
+      const hud = createHud({});
+      hud.mount();
+      hud.update(engine.getState());
+      const pickBtn = doc.querySelector('.gmah-model-pick');
+      assert.ok(pickBtn, 'HUD must render .gmah-model-pick pill');
+      assert.strictEqual(pickBtn.textContent, '4 Neon · High', 'HUD model pill must show both model name and thinking level');
+
+      // Open model panel -> status bar also shows "4 Neon · High"
+      hud.setActivePanel('model');
+      const stateBar = doc.querySelector('.gmah-model-state');
+      assert.ok(stateBar && stateBar.textContent.includes('4 Neon · High'), 'HUD model panel status bar must include thinking level');
+
+      // Long model name + XHigh compacts cleanly ("Hydrogen · XHigh") while keeping full level visible
+      engine.updateSettings({ preferredModel: '4 Hydrogen', preferredThinkingLevel: 'XHigh' }, false);
+      hud.update(engine.getState());
+      assert.strictEqual(pickBtn.textContent, 'Hydrogen · XHigh');
+      assert.ok(pickBtn.title.includes('4 Hydrogen · XHigh'));
+
+      // Auto hides thinking level cleanly
+      engine.updateSettings({ preferredModel: 'Auto', preferredThinkingLevel: 'High' }, false);
+      hud.update(engine.getState());
+      assert.strictEqual(pickBtn.textContent, 'Auto');
+
+      hud.unmount();
+    } finally {
+      global.document = prevDoc;
+      global.window = prevWin;
+    }
+  });
 }
 
 module.exports = { runTests };

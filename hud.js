@@ -914,7 +914,25 @@
         const s = (currentState && currentState.settings) || {};
         const prefModel = s.preferredModel || '';
         const prefLevel = s.preferredThinkingLevel || '';
+        const effectivePrefLevel =
+          prefModel && prefLevel && D && typeof D.normalizeThinkingLevelForModel === 'function'
+            ? D.normalizeThinkingLevelForModel(prefModel, prefLevel)
+            : prefLevel;
+        const targetDisplay = prefModel
+          ? (effectivePrefLevel ? `${prefModel} · ${effectivePrefLevel}` : prefModel)
+          : '';
         const detected = (currentState && currentState.detectedModel) || '';
+        const detectedLevel = (currentState && currentState.detectedThinkingLevel) || '';
+        const detectedHasLevel = Boolean(
+          detected &&
+            detectedLevel &&
+            D &&
+            typeof D.isThinkingLevelMatch === 'function' &&
+            D.isThinkingLevelMatch(detected, detectedLevel)
+        );
+        const currentDisplay = detected
+          ? (detectedLevel && !detectedHasLevel ? `${detected} · ${detectedLevel}` : detected)
+          : targetDisplay;
         const isNarrowPaused = Boolean(currentState && currentState.modelDeferredNarrow);
         const isMismatch = Boolean(s.modelLockEnabled && currentState && currentState.modelMismatchActive);
         const presets = (D && Array.isArray(D.MODEL_PRESETS) ? D.MODEL_PRESETS : ['Auto', '4 Hydrogen', '4 Neon', '4 Carbon', '4 Argon']);
@@ -923,14 +941,14 @@
             ? D.getSupportedThinkingLevels(prefModel)
             : (D && Array.isArray(D.THINKING_LEVEL_PRESETS) ? D.THINKING_LEVEL_PRESETS : ['Low', 'Medium', 'High', 'XHigh']);
 
-        // Clear status summary bar at top of model panel (locked target vs active detected model)
+        // Clear status summary bar at top of model panel (locked target + thinking level vs active detected model)
         const stateText = !prefModel
           ? tr('hudModelStateUnset')
           : isNarrowPaused
-            ? tr('hudModelStateNarrow', { target: prefModel })
+            ? tr('hudModelStateNarrow', { target: targetDisplay })
             : isMismatch
-              ? tr('hudModelStateLockedMismatch', { target: prefModel, current: detected || '?' })
-              : tr('hudModelStateLockedMatch', { target: prefModel, current: detected || prefModel });
+              ? tr('hudModelStateLockedMismatch', { target: targetDisplay, current: currentDisplay || '?' })
+              : tr('hudModelStateLockedMatch', { target: targetDisplay, current: currentDisplay || targetDisplay });
         const stateBar = el(
           'div',
           !prefModel
@@ -1071,6 +1089,7 @@
         state.stallRecoveryActive ? 1 : 0,
         state.stallRecoveryCount || 0,
         state.detectedModel || '',
+        state.detectedThinkingLevel || '',
         availModelsSig,
         state.modelMismatchActive ? 1 : 0,
         state.modelSwitchingActive ? 1 : 0,
@@ -1263,9 +1282,22 @@
         els.btnModelLock.title = lockOn ? tr('modelLockPillDisableTip') : tr('modelLockPillEnableTip');
       }
       if (els.btnModelPick) {
-        const prefLabel = s.preferredModel ? String(s.preferredModel) : tr('modelUnset');
-        els.btnModelPick.textContent = prefLabel.length > 12 ? `${prefLabel.slice(0, 11)}…` : prefLabel;
-        els.btnModelPick.title = tr('modelPickTip');
+        const prefModelStr = s.preferredModel ? String(s.preferredModel) : '';
+        const effLevelStr =
+          prefModelStr && s.preferredThinkingLevel && D && typeof D.normalizeThinkingLevelForModel === 'function'
+            ? D.normalizeThinkingLevelForModel(prefModelStr, s.preferredThinkingLevel)
+            : (prefModelStr && s.preferredThinkingLevel ? String(s.preferredThinkingLevel) : '');
+        const fullPrefLabel = prefModelStr
+          ? (effLevelStr ? `${prefModelStr} · ${effLevelStr}` : prefModelStr)
+          : tr('modelUnset');
+        // Keep both model name and thinking level visible in the pill (CSS handles graceful ellipsis if very long)
+        let compactPillLabel = fullPrefLabel;
+        if (prefModelStr && effLevelStr && fullPrefLabel.length > 16) {
+          const shortModel = prefModelStr.replace(/^Gemini\s+/i, '').replace(/^4\s+/i, '');
+          compactPillLabel = `${shortModel} · ${effLevelStr}`;
+        }
+        els.btnModelPick.textContent = compactPillLabel;
+        els.btnModelPick.title = prefModelStr ? `${fullPrefLabel} · ${tr('modelPickTip')}` : tr('modelPickTip');
         const isMismatchWarn = Boolean(s.modelLockEnabled && state.modelMismatchActive);
         els.btnModelPick.className = isMismatchWarn
           ? 'gmah-pill danger gmah-model-pick'

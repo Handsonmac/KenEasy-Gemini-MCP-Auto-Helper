@@ -3869,10 +3869,21 @@
   }
 
   function countPureThinkingLevelOptions(options) {
-    if (!Array.isArray(options) || typeof D.isThinkingLevelOnlyLabel !== 'function') return 0;
+    if (!Array.isArray(options)) return 0;
     let count = 0;
     for (const opt of options) {
-      if (opt && opt.title && D.isThinkingLevelOnlyLabel(opt.title)) {
+      if (!opt || !opt.title) continue;
+      if (typeof D.isThinkingLevelOnlyLabel === 'function' && D.isThinkingLevelOnlyLabel(opt.title)) {
+        count += 1;
+        continue;
+      }
+      // Also recognize descriptive thinking-level items (e.g. "High (default)", "Medium · Balanced", "高思考")
+      // while excluding recognized model names and the "Thinking level" submenu trigger itself.
+      if (
+        !isThinkingLevelSubmenuLabel(opt.title) &&
+        !(typeof D.isRecognizedModelName === 'function' && D.isRecognizedModelName(opt.title)) &&
+        extractThinkingLevelFromLabel(opt.title)
+      ) {
         count += 1;
       }
     }
@@ -5044,6 +5055,7 @@
         stallRecoveryActive: Boolean(this.stallRecovery),
         stallRecoveryCount: this.stallRecoveryCount,
         detectedModel: this.detectedModel || '',
+        detectedThinkingLevel: this.detectedThinkingLevel || '',
         availableModels: Array.isArray(this.availableModels) ? this.availableModels.slice() : [],
         modelMismatchActive: Boolean(this.modelMismatchActive),
         modelSwitchingActive: Boolean(this.modelGuard),
@@ -6943,6 +6955,8 @@
       let bestLevelScore = 0;
       for (const opt of options) {
         if (!opt || opt.el === excludeEl || opt.disabled) continue;
+        // Never confuse the "Thinking level ▸" submenu trigger itself with an inline thinking-level option
+        if (isThinkingLevelSubmenuLabel(opt.title)) continue;
         // Never treat a model option as a standalone thinking-level chip
         if (typeof D.isThinkingLevelOnlyLabel === 'function' && !D.isThinkingLevelOnlyLabel(opt.title)) {
           if (typeof D.isRecognizedModelName === 'function' && D.isRecognizedModelName(opt.title)) {
@@ -7135,8 +7149,24 @@
             };
           }
 
-          // Already selected in menu (e.g. narrow-screen icon-only button check or thinking-level-only adjustment)
-          if (selectedOpt && D.isModelNameMatch(selectedOpt.title, mg.targetModel)) {
+          // Already selected in menu (e.g. narrow-screen icon-only button check, thinking-level-only adjustment,
+          // or reopened menu where trigger already shows the target model even if menu item lacks aria-checked)
+          const triggerAlreadyMatchesModel = Boolean(
+            switcher &&
+              !switcher.isGeneric &&
+              switcher.label &&
+              D.isModelNameMatch(switcher.label, mg.targetModel)
+          );
+          const alreadyOnTargetModel = Boolean(
+            (selectedOpt && D.isModelNameMatch(selectedOpt.title, mg.targetModel)) ||
+              ((mg.reopenedForThinking || !selectedOpt) && triggerAlreadyMatchesModel)
+          );
+          if (alreadyOnTargetModel) {
+            const matchedTitle =
+              (selectedOpt && selectedOpt.title) ||
+              (switcher && !switcher.isGeneric && switcher.label) ||
+              mg.chosenTitle ||
+              mg.targetModel;
             const switcherMatchesLevel = Boolean(
               !targetThinkingLevel ||
                 (switcher && switcher.label && D.isThinkingLevelMatch(switcher.label, targetThinkingLevel))
@@ -7153,12 +7183,16 @@
               if (openSub) {
                 mg.phase = 'selecting_thinking';
                 mg.phaseAt = now;
-                mg.chosenTitle = selectedOpt.title;
+                mg.chosenTitle = matchedTitle;
                 mg.mainMenuContainer = openMenu.container;
                 return this.stepModelGuard(now, turns, searchRoots);
               }
               // 2) Inline thinking-level option rendered directly in the main menu
-              const levelOpt = this.findBestThinkingLevelOption(openMenu.options, targetThinkingLevel, selectedOpt.el);
+              const levelOpt = this.findBestThinkingLevelOption(
+                openMenu.options,
+                targetThinkingLevel,
+                selectedOpt ? selectedOpt.el : null
+              );
               if (levelOpt) {
                 if (levelOpt.selected || isOptionSelected(levelOpt.el, this.win, this.doc)) {
                   this.detectedThinkingLevel = targetThinkingLevel;
@@ -7172,14 +7206,14 @@
                   this.recordAutomatedAction(now);
                   mg.phase = 'verifying_thinking';
                   mg.phaseAt = now;
-                  mg.chosenTitle = selectedOpt.title;
+                  mg.chosenTitle = matchedTitle;
                   mg.chosenThinkingEl = levelOpt.el;
                   mg.thinkingLevelApplied = true;
                   this.setStatus('hudStatusThinkingSwitching', { level: targetThinkingLevel });
                   this.emitState();
                   return {
                     action: 'model_switch_thinking_level',
-                    model: selectedOpt.title,
+                    model: matchedTitle,
                     thinkingLevel: targetThinkingLevel,
                     element: levelOpt.el,
                     retryInMs: MODEL_SWITCH_VERIFY_SETTLE_MS
@@ -7197,7 +7231,7 @@
                   this.recordAutomatedAction(now);
                   mg.phase = 'selecting_thinking';
                   mg.phaseAt = now;
-                  mg.chosenTitle = selectedOpt.title;
+                  mg.chosenTitle = matchedTitle;
                   mg.submenuTriggerEl = subTrigger.el;
                   mg.mainMenuContainer = openMenu.container;
                   mg.submenuAttempts = 1;
@@ -7205,7 +7239,7 @@
                   this.emitState();
                   return {
                     action: 'model_switch_thinking_open',
-                    model: selectedOpt.title,
+                    model: matchedTitle,
                     thinkingLevel: targetThinkingLevel,
                     element: subTrigger.el,
                     retryInMs: MODEL_SWITCH_OPEN_SETTLE_MS
@@ -7220,13 +7254,16 @@
             this.lastModelVerifiedAt = now;
             if (targetThinkingLevel) {
               this.lastThinkingLevelVerifiedAt = now;
+              if (!mg.thinkingLevelApplied && !switcherMatchesLevel) {
+                this.thinkingLevelCooldownUntil = now + 300000;
+              }
             }
-            this.addLog(this.tr('logModelVerified', { model: selectedOpt.title }));
+            this.addLog(this.tr('logModelVerified', { model: matchedTitle }));
             this.setStatus('hudStatusMonitoring');
             this.emitState();
             return {
               action: 'model_verified',
-              model: selectedOpt.title,
+              model: matchedTitle,
               targetModel: mg.targetModel,
               retryInMs: 250
             };
@@ -7816,11 +7853,18 @@
             this.lastThinkingLevelVerifiedAt = now;
             this.lastModelSuccessTurnFp = curTurnFp;
             this.recentModelSwitchTimestamps.push(now);
-            this.setStatus('hudStatusModelSwitched', { model: resolvedModel });
-            this.addLog(this.tr('logModelSwitched', { model: resolvedModel }));
+            const levelAlreadyInLabel = Boolean(
+              desiredLevel &&
+                typeof D.isThinkingLevelMatch === 'function' &&
+                D.isThinkingLevelMatch(resolvedModel, desiredLevel)
+            );
+            const displaySwitched =
+              desiredLevel && !levelAlreadyInLabel ? `${resolvedModel} · ${desiredLevel}` : resolvedModel;
+            this.setStatus('hudStatusModelSwitched', { model: displaySwitched });
+            this.addLog(this.tr('logModelSwitched', { model: displaySwitched }));
             this.emitToast(
-              this.tr('hudToastModelSwitchedTitle', { model: resolvedModel }),
-              this.tr('hudToastModelSwitchedDetail', { model: resolvedModel }),
+              this.tr('hudToastModelSwitchedTitle', { model: displaySwitched }),
+              this.tr('hudToastModelSwitchedDetail', { model: displaySwitched }),
               'success',
               3600
             );
@@ -7953,9 +7997,9 @@
           !thinkingLevelCoolingDown &&
           (detectedTriggerLevel
             ? detectedTriggerLevel.toLowerCase() !== targetThinkingLevel.toLowerCase()
-            : this.detectedThinkingLevel &&
-              this.detectedThinkingLevel.toLowerCase() !== targetThinkingLevel.toLowerCase() &&
-              this.lastThinkingLevelVerifiedAt === 0)
+            : this.lastThinkingLevelVerifiedAt === 0 ||
+              (this.detectedThinkingLevel &&
+                this.detectedThinkingLevel.toLowerCase() !== targetThinkingLevel.toLowerCase()))
       );
       if (
         !switcher.isGeneric &&
@@ -10635,11 +10679,13 @@
           }
           engine.updateSettings(patch, true);
           if (clean) {
-            engine.addLog(engine.tr('logPreferredModelSet', { model: clean }));
+            const effLvl = engine.settings.preferredThinkingLevel || '';
+            const displayModel = effLvl ? `${clean} · ${effLvl}` : clean;
+            engine.addLog(engine.tr('logPreferredModelSet', { model: displayModel }));
             if (hud && typeof hud.showToast === 'function') {
               hud.showToast({
-                title: engine.tr('hudToastModelSetTitle', { model: clean }),
-                detail: engine.tr('hudToastModelSetDetail', { model: clean }),
+                title: engine.tr('hudToastModelSetTitle', { model: displayModel }),
+                detail: engine.tr('hudToastModelSetDetail', { model: displayModel }),
                 tone: 'success',
                 durationMs: 3800
               });
@@ -10647,26 +10693,38 @@
           }
           engine.emitState();
           if (clean && engine.settings.modelLockEnabled && canRunScanInCurrentVisibility()) {
-            scheduleScan(200);
+            if (!engine.isGenerating) {
+              const res = engine.forceModelCheckOrSwitch({ inspectOnly: false });
+              scheduleFollowupForResult(res);
+            } else {
+              scheduleScan(200);
+            }
           }
         },
         onSetPreferredThinkingLevel: (levelName) => {
           if (!isContextAlive()) return;
           const clean = D.sanitizeModelName(levelName, '');
           engine.updateSettings({ preferredThinkingLevel: clean }, true);
+          const curModel = engine.settings.preferredModel || '';
+          const effLvl = engine.settings.preferredThinkingLevel || '';
           if (hud && typeof hud.showToast === 'function') {
             hud.showToast({
-              title: clean
-                ? engine.tr('toastThinkingLevelSet', { level: clean })
+              title: effLvl
+                ? engine.tr('toastThinkingLevelSet', { level: curModel ? `${curModel} · ${effLvl}` : effLvl })
                 : engine.tr('toastThinkingLevelAuto'),
-              detail: '',
+              detail: curModel && effLvl ? engine.tr('hudToastModelSetDetail', { model: `${curModel} · ${effLvl}` }) : '',
               tone: 'info',
-              durationMs: 3000
+              durationMs: 3200
             });
           }
           engine.emitState();
           if (engine.settings.modelLockEnabled && engine.settings.preferredModel && canRunScanInCurrentVisibility()) {
-            scheduleScan(200);
+            if (!engine.isGenerating) {
+              const res = engine.forceModelCheckOrSwitch({ inspectOnly: false });
+              scheduleFollowupForResult(res);
+            } else {
+              scheduleScan(200);
+            }
           }
         },
         onForceModelSwitch: () => {
@@ -11542,10 +11600,26 @@
             sendResponse({ ok: true, skipped: 'background_disabled' });
           }
         } else if (msg.type === 'GMAH_APPLY_SETTINGS' && msg.settings) {
+          const prevPrefModel = engine.globalSettings ? engine.globalSettings.preferredModel : '';
+          const prevPrefLevel = engine.globalSettings ? engine.globalSettings.preferredThinkingLevel : '';
           engine.updateSettings(msg.settings, false);
           syncBackgroundKeepaliveLock();
           if (engine.settings.enabled && engine.settings.backgroundMode && !bgPort) {
             connectBackgroundPort();
+          }
+          const modelOrLevelChanged =
+            engine.globalSettings.preferredModel !== prevPrefModel ||
+            engine.globalSettings.preferredThinkingLevel !== prevPrefLevel;
+          if (
+            modelOrLevelChanged &&
+            engine.settings.enabled &&
+            engine.settings.modelLockEnabled &&
+            engine.settings.preferredModel &&
+            !engine.isGenerating &&
+            canRunScanInCurrentVisibility()
+          ) {
+            const switchRes = engine.forceModelCheckOrSwitch({ inspectOnly: false });
+            scheduleFollowupForResult(switchRes);
           }
           sendResponse({ ok: true, state: engine.getState() });
         } else if (msg.type === 'GMAH_UPDATE_CHAT_OVERRIDE' && msg.override) {

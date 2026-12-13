@@ -555,7 +555,7 @@
 
 /* Model Picker Panel inside HUD */
 #gmah-hud .gmah-model-pick {
-  max-width: 92px;
+  max-width: 124px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
