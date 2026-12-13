@@ -16,7 +16,7 @@
   </p>
 
   <p>
-    <img alt="Version" src="https://img.shields.io/badge/version-v3.1.0-16a34a?logo=googlechrome&logoColor=white">
+    <img alt="Version" src="https://img.shields.io/badge/version-v3.2.0-16a34a?logo=googlechrome&logoColor=white">
     <img alt="Chrome Web Store" src="https://img.shields.io/badge/Chrome_Web_Store-Pending_Review-4285F4?logo=googlechrome&logoColor=white">
     <img alt="Manifest" src="https://img.shields.io/badge/manifest-v3-00aeec">
     <img alt="License" src="https://img.shields.io/badge/license-MIT-27c499">
@@ -24,9 +24,9 @@
 </div>
 
 > [!NOTE]
-> ### ✅ v3.0.0 正式发布版
-> **KenEasy Gemini MCP Auto Helper v3.1.0** 现已正式发布！
-> 全新升级 **680px / 740px 宽屏双栏 Notion 仪表盘 UI**、**Gemini 4 全系列与思考等级锁定（`Auto / 4 Hydrogen / 4 Neon / 4 Carbon / 4 Argon` + `Low / Medium / High / XHigh`，并自动记忆手动切换的模型）** 及 **5 分组可视化检测关键词管理器（支持查看、搜索、单个关闭/启用、删除默认词、快捷新增与一键恢复）**；同时内置 **`MAIN` 世界后台输入与发送**、**超时续接取消生成确认弹窗自动确认（Fixes #1）**、**全类型异常报错自动自愈 & 可选超 10 次报错新分支**、**右下角推荐对话未弹出 & 单轮工具上限自动补发「继续」**，以及**极简悬浮窗 + 一键「⚙ 详细设置」直达宽屏设置面板**，全部 **157/157** 项自动化与端到端测试全通过。
+> ### ✅ v3.2.0 正式发布版
+> **KenEasy Gemini MCP Auto Helper v3.2.0** 现已正式发布！
+> 全面升级 **窄屏 / 分屏 / 高缩放模型按钮自适应防护**（按钮被响应式隐藏或缩放中绝不误报 `ERR`、绝不阻断自动允许与继续，兼容 Gemini 4 向上箭头 `^` 与纯图标胶囊）、**防误录与零乱弹窗模型守护（`SETTINGS_VERSION = 12` 彻底封堵 `Desktop Commander` 等 MCP 菜单项污染、取消 15 秒随机弹菜单、悬浮窗胶囊直显 `模型 · 程度` 如 `4 Neon · High` 并即时可靠切换思考等级）**、**页面右上角 4 语言操作浮窗通知 Toast**（每次自动继续、允许、模型锁定、报错新分支开关与安全停止一目了然）以及 **严格总开关停机保护与重复安装检测**（关总开关/自动继续立刻终止所有队列并清理冲突的对话覆盖，拦截 MAIN 世界点击），全部 **170/170** 项自动化与端到端测试全通过。
 > - 可在悬浮窗或宽屏设置面板中一键切换 Gemini 4 模型、思考等级、续接话术与各分组检测关键词，欢迎前往 [GitHub Issues](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/issues) 反馈。
 > - 欢迎各位开发者 Star 🌟 与提交 PR，共同完善 Gemini 网页端自动化生态！
 
@@ -44,8 +44,8 @@
 
 直接点击下方任意一个下载链接即可**一键自动下载 `.zip` 安装包**：
 
-- 📦 **[点击直接下载：手动安装完整包 (`KenEasy-Gemini-MCP-Auto-Helper-v3.1.0-manual-install.zip`)](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/download/v3.1.0/KenEasy-Gemini-MCP-Auto-Helper-v3.1.0-manual-install.zip)**（推荐，解压后含 `KenEasy-Gemini-MCP-Auto-Helper` 文件夹及说明文档）
-- 🏪 **[点击直接下载：纯净扩展包 (`KenEasy-Gemini-MCP-Auto-Helper-v3.1.0-store.zip`)](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/download/v3.1.0/KenEasy-Gemini-MCP-Auto-Helper-v3.1.0-store.zip)**（解压即根目录 `manifest.json`）
+- 📦 **[点击直接下载：手动安装完整包 (`KenEasy-Gemini-MCP-Auto-Helper-v3.2.0-manual-install.zip`)](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/download/v3.2.0/KenEasy-Gemini-MCP-Auto-Helper-v3.2.0-manual-install.zip)**（推荐，解压后含 `KenEasy-Gemini-MCP-Auto-Helper` 文件夹及说明文档）
+- 🏪 **[点击直接下载：纯净扩展包 (`KenEasy-Gemini-MCP-Auto-Helper-v3.2.0-store.zip`)](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/download/v3.2.0/KenEasy-Gemini-MCP-Auto-Helper-v3.2.0-store.zip)**（解压即根目录 `manifest.json`）
 
 安装步骤：
 1. 点击上方链接下载 `.zip` 压缩包并解压到本地目录（例如 `E:\code\KenEasy-Gemini-MCP-Auto-Helper`）。
@@ -278,10 +278,16 @@ popup.js, popup.html, popup.css
 
 ## 📝 更新记录
 
+### [v3.2.0](CHANGELOG.md) - 2026-12-13
+- **窄屏 / 分屏 / 高缩放模型按钮自适应防护**：检测到窗口过窄（`≤960px`）、缩放缓冲期内或 DOM（含 Shadow DOM）存在响应式隐藏的 switcher 时自动进入温和暂缓状态（清零失败计数，绝不误触发 `ERR` 熔断、绝不阻断自动允许/继续，拉宽后自动恢复）；支持 Gemini 4 向上箭头 `^`、纯图标/截断/隐藏文案胶囊、桌面+移动双切换器优选及窄屏底部抽屉，并严格排除发送键 `↑`、Stop、麦克风、上传 `+`、Tools、侧边栏与账号头像。
+- **防误录模型守护、零乱弹窗与 HUD `模型 · 程度` 直显**：彻底封堵 MCP/工具菜单项（如 `Desktop Commander`）被误记为默认模型并自动清洗旧配置（`SETTINGS_VERSION = 12`）；紧凑按钮改为本会话长效缓存，杜绝每 15 秒突然自动弹开模型菜单；悬浮窗胶囊与状态条直接展示 `模型 · 程度`（如 `4 Neon · High`、`Hydrogen · XHigh`），并在点选 `Low / Medium / High / XHigh` 后即时可靠切换（兼容无程度文字胶囊与带括号说明子菜单项）。
+- **页面右上角操作浮窗通知 Toast & HUD 布局修复**：新增 4 语言深浅色主题浮窗通知栈（`#gmah-toast-stack`），每次自动点击/发送继续、自动允许、开关默认模型或报错新分支、卡顿续接与安全停止均即时清晰提示；修复熔断文字换行时 HUD 底部按钮被裁切的问题。
+- **严格总开关停机保护与重复安装检测**：关闭全局总开关或自动继续时立刻清理冲突的「此对话」覆盖并中止全部进行中续接/补发/重试流程，冷启动默认暂停待配置加载完成，通过 `<html data-gmah-disabled="1">` 与后台二次校验阻止 MAIN 世界点击/填充，并自动预警 Chrome 重复安装的插件副本（**170/170 全通过**）。
+
 ### [v3.1.0](CHANGELOG.md) - 2026-12-11
-- **?? 600px ?? Notion ?? UI**?? 5 ??????????????????????????????????????? CSS ??????????????? ??????????
-- **?? Gemini 4 ????????????**??????? `4 Oxygen / 3.5 Flash-Lite`???????? `Auto / 4 Hydrogen / 4 Neon / 4 Carbon / 4 Argon`?`4 Carbon / 4 Argon` ???? `XHigh` ??? `XHigh` ??? `High`?`Auto` ????????????? `Deep analyze / Deeper analysis` ???????????
-- **????????????? & ?????????**??? `Gemini 4 ? Carbon / Thinking ? 4 Neon` ?????????????????????? / ????????????????????????????????????????????????/???/???????? 4 ???????????????? `textContent` ?????????????????????**157/157 ???**??
+- **660px 宽屏双栏 Notion UI & 当前页 HUD 监控严格隔离**：关键词管理器折叠进 `<details>` 抽屉，锁定工具栏弹窗 `660px` 防窄视口塌陷（独立窗口 `700×680`），底部监控计数与日志严格隔离为当前页面（`本页允许 / 本页继续`）。
+- **精准 Gemini 4 预设、双行菜单与二级 `Thinking level ▸` 子菜单**：精简为真实网页预设（`Auto / 4 Hydrogen / 4 Neon / 4 Carbon / 4 Argon`）与按模型动态思考等级，支持双行菜单项（`Deeper analysis / 4 Neon`）与嵌套子菜单切换，新增打字/点击防抢焦点与折叠思考进度防卡死计时。
+- **防狂点重发、蓝色 `↑` 发送键校验与后台隐藏页 `rAF` 桥接**：移除默认 `"Yes, Please"`，强化 `<user-query>` 顺序校验与手动停止尊重，新增 `arrow_upward` 发送键识别与 1.2 秒防卡住补发、后台隐藏页 MAIN 世界 `rAF` 刷新桥接、旧 Stop 残影过滤及前台残留加载动画放行（**163/163 全通过**）。
 
 ### [v3.0.0](CHANGELOG.md) - 2026-12-10
 - **宽屏双栏 Notion 仪表盘 UI（680px Popup / 740×700 独立窗口）**：重构设置面板为宽屏双栏布局（窄屏 `≤620px` 自动回落单列），顶栏精简合并语言/主题/总开关，同步放大 13px 字号、15px 复选框与 30px 按钮热区，并刷新 2× 深浅色宽屏预览图。

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "KenEasy Gemini MCP Auto Helper",
-  "version": "3.1.0",
-  "description": "Google Gemini MCP 自动化助手 v3.1.0：全新清爽防杂乱 Notion 设置面板、精准 Gemini 4 模型与动态思考等级锁定（防误录与输入保护）、真正后台稳定执行与异常自动恢复。",
+  "version": "3.2.0",
+  "description": "Google Gemini MCP 自动化助手 v3.2.0：精准 Gemini 4 模型与思考等级锁定（悬浮窗直显模型·等级、窄屏/缩放自适应、防误录与零乱弹窗）、页面操作浮窗通知、严格总开关停机保护与真正后台稳定执行。",
   "permissions": [
     "storage",
     "tabs",
