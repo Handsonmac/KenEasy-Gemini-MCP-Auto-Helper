@@ -17,6 +17,8 @@
       (Array.isArray(D.KEYWORD_GROUPS) && D.KEYWORD_GROUPS[0] && D.KEYWORD_GROUPS[0].id) ||
       'continueKeywords';
     let keywordFilterQuery = '';
+    let popupGuideMode = null; // null | 'guide' | 'skip_audio'
+    let popupGuideStep = 0;
 
     let preferredTabId = null;
     let isStandaloneWindow = false;
@@ -47,6 +49,7 @@
       { id: 'chatAutoAllow', key: 'autoAllow' },
       { id: 'chatAutoContinue', key: 'autoContinue' },
       { id: 'chatBackgroundMode', key: 'backgroundMode' },
+      { id: 'chatSilentAudioKeepalive', key: 'silentAudioKeepalive' },
       { id: 'chatStallAlertEnabled', key: 'stallAlertEnabled' },
       { id: 'chatStallAutoRecoverEnabled', key: 'stallAutoRecoverEnabled' },
       { id: 'chatModelLockEnabled', key: 'modelLockEnabled' },
@@ -137,6 +140,7 @@
         'autoBranchOnRepeatedError',
         'backgroundMode',
         'preventTabDiscard',
+        'silentAudioKeepalive',
         'showHud',
         'stopOnCompletionCues',
         'stopOnStagnantOutput',
@@ -179,6 +183,7 @@
       renderModelChips(s, currentTabState);
       renderThinkingLevelChips(s);
       renderKeywordManager(s);
+      renderPopupGuide(s);
 
       const btnToggleNotif = byId('btnToggleNotif');
       if (btnToggleNotif) {
@@ -742,6 +747,7 @@
           ),
           backgroundMode: getBool('backgroundMode', D.DEFAULT_SETTINGS.backgroundMode),
           preventTabDiscard: getBool('preventTabDiscard', D.DEFAULT_SETTINGS.preventTabDiscard),
+          silentAudioKeepalive: getBool('silentAudioKeepalive', D.DEFAULT_SETTINGS.silentAudioKeepalive),
           showHud: getBool('showHud', D.DEFAULT_SETTINGS.showHud),
           maxContinuesPerTask: getNum('maxContinuesPerTask', D.DEFAULT_SETTINGS.maxContinuesPerTask),
           dailyContinueLimit: getNum('dailyContinueLimit', D.DEFAULT_SETTINGS.dailyContinueLimit),
@@ -940,7 +946,9 @@
       }
       if (api && api.storage && api.storage.local) {
         api.storage.local.set({ [D.STORAGE_KEY]: next }, () => {
-          showToast(msg || tr('toastSaved'));
+          if (!(opts && opts.silent)) {
+            showToast(msg || tr('toastSaved'));
+          }
           api.storage.local.get([D.STATS_KEY], (res) => {
             renderStats(res && res[D.STATS_KEY], next);
           });
@@ -977,6 +985,10 @@
           const stats = D.normalizeStats(res && res[D.STATS_KEY]);
           if (migratedRes.migrated && typeof api.storage.local.set === 'function') {
             api.storage.local.set({ [D.STORAGE_KEY]: settings });
+          }
+          if (!settings.onboardingCompleted && popupGuideMode === null && byId('popupGuideCard')) {
+            popupGuideMode = 'guide';
+            popupGuideStep = 0;
           }
           renderSettings(settings);
           renderStats(stats, settings);
@@ -1053,6 +1065,46 @@
         });
       }
 
+      const btnOpenGitHub = byId('btnOpenGitHub');
+      if (btnOpenGitHub) {
+        btnOpenGitHub.addEventListener('click', () => {
+          const repoUrl = (D && D.GITHUB_REPO_URL) || 'https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper';
+          if (api && api.tabs && typeof api.tabs.create === 'function') {
+            try {
+              api.tabs.create({ url: repoUrl });
+              return;
+            } catch (_) {}
+          }
+          if (typeof window !== 'undefined' && typeof window.open === 'function') {
+            try {
+              window.open(repoUrl, '_blank', 'noopener,noreferrer');
+            } catch (_) {}
+          }
+        });
+      }
+
+      const btnOpenGuide = byId('btnOpenGuide');
+      if (btnOpenGuide) {
+        btnOpenGuide.addEventListener('click', () => {
+          if (popupGuideMode === 'guide') {
+            popupGuideMode = null;
+          } else {
+            popupGuideStep = 0;
+            popupGuideMode = 'guide';
+          }
+          renderPopupGuide(currentSettings);
+        });
+      }
+
+      const btnSilentAudioWhyPopup = byId('btnSilentAudioWhyPopup');
+      if (btnSilentAudioWhyPopup) {
+        btnSilentAudioWhyPopup.addEventListener('click', () => {
+          const whyCard = byId('silentAudioWhyCard');
+          if (!whyCard) return;
+          whyCard.style.display = whyCard.style.display === 'none' || !whyCard.style.display ? 'flex' : 'none';
+        });
+      }
+
       const autoSyncToggleIds = [
         'autoAllow',
         'preferAlwaysAllow',
@@ -1063,6 +1115,7 @@
         'autoBranchOnRepeatedError',
         'backgroundMode',
         'preventTabDiscard',
+        'silentAudioKeepalive',
         'showHud',
         'stopOnCompletionCues',
         'stopOnStagnantOutput',
@@ -1084,7 +1137,17 @@
               const inp = byId('preferredModel');
               if (inp) inp.value = fallbackPreset;
             }
-            saveSettings(next, tr('toastSynced'));
+            if (id === 'silentAudioKeepalive' && next.silentAudioKeepalive && !next.backgroundMode) {
+              next.backgroundMode = true;
+              const bgEl = byId('backgroundMode');
+              if (bgEl) bgEl.checked = true;
+            }
+            saveSettings(
+              next,
+              id === 'silentAudioKeepalive'
+                ? tr(next.silentAudioKeepalive ? 'hudToastSilentAudioOnTitle' : 'hudToastSilentAudioOffTitle')
+                : tr('toastSynced')
+            );
           });
         }
       }
@@ -1217,7 +1280,8 @@
         btnDefaults.addEventListener('click', () => {
           const restored = Object.assign({}, D.DEFAULT_SETTINGS, {
             language: currentSettings.language,
-            theme: currentSettings.theme
+            theme: currentSettings.theme,
+            onboardingCompleted: Boolean(currentSettings.onboardingCompleted)
           });
           saveSettings(restored, D.t(restored.language, 'toastDefaultsRestored'));
         });
@@ -1370,6 +1434,145 @@
           });
         });
       }
+    }
+
+    function renderPopupGuide(settings) {
+      const card = byId('popupGuideCard');
+      if (!card || !d || typeof d.createElement !== 'function') return;
+      if (!popupGuideMode) {
+        card.style.display = 'none';
+        card.textContent = '';
+        return;
+      }
+
+      const s = settings || currentSettings || D.DEFAULT_SETTINGS;
+      const audioOn = Boolean(s.silentAudioKeepalive);
+      card.style.display = 'flex';
+      card.textContent = '';
+      card.className = popupGuideMode === 'skip_audio' ? 'card popup-guide-card skip-spotlight' : 'card popup-guide-card';
+
+      const mk = (tag, cls, txt) => {
+        const node = d.createElement(tag);
+        if (cls) node.className = cls;
+        if (txt !== undefined && txt !== null) node.textContent = txt;
+        return node;
+      };
+
+      if (popupGuideMode === 'skip_audio') {
+        card.appendChild(mk('div', 'popup-guide-title', tr('guideSkipAudioBannerTitle')));
+        card.appendChild(mk('p', 'popup-guide-body', tr('guideSkipAudioBannerBody')));
+        const actions = mk('div', 'popup-guide-actions');
+        const enableBtn = mk(
+          'button',
+          audioOn ? 'btn secondary btn-sm' : 'btn primary btn-sm',
+          audioOn ? tr('guideSkipAudioAlreadyOnBtn') : tr('guideSkipAudioEnableBtn')
+        );
+        enableBtn.type = 'button';
+        enableBtn.addEventListener('click', () => {
+          popupGuideMode = null;
+          if (!audioOn) {
+            const next = Object.assign({}, readSettingsFromForm(), {
+              silentAudioKeepalive: true,
+              backgroundMode: true,
+              onboardingCompleted: true
+            });
+            saveSettings(next, tr('hudToastSilentAudioOnTitle'));
+          } else {
+            renderPopupGuide(currentSettings);
+          }
+        });
+        const whyBtn = mk('button', 'btn secondary btn-sm', tr('silentAudioWhyBtn'));
+        whyBtn.type = 'button';
+        whyBtn.addEventListener('click', () => {
+          const whyCard = byId('silentAudioWhyCard');
+          if (whyCard) whyCard.style.display = 'flex';
+          popupGuideMode = null;
+          renderPopupGuide(currentSettings);
+        });
+        const dismissBtn = mk('button', 'btn ghost btn-sm', tr('guideSkipAudioDismissBtn'));
+        dismissBtn.type = 'button';
+        dismissBtn.addEventListener('click', () => {
+          popupGuideMode = null;
+          renderPopupGuide(currentSettings);
+        });
+        actions.appendChild(enableBtn);
+        actions.appendChild(whyBtn);
+        if (!audioOn) {
+          actions.appendChild(dismissBtn);
+        }
+        card.appendChild(actions);
+        return;
+      }
+
+      const steps = [
+        { title: tr('guideStep1Title'), body: tr('guideStep1Body') },
+        { title: tr('guideStep2Title'), body: tr('guideStep2Body') },
+        { title: tr('guideStep3Title'), body: tr('guideStep3Body'), isAudioStep: true },
+        { title: tr('guideStep4Title'), body: tr('guideStep4Body') }
+      ];
+      const safeStep = Math.max(0, Math.min(steps.length - 1, popupGuideStep));
+      popupGuideStep = safeStep;
+      const cur = steps[safeStep];
+
+      const topBar = mk('div', 'popup-guide-top');
+      const topLeft = mk('div', 'popup-guide-top-left');
+      topLeft.appendChild(mk('strong', 'popup-guide-title', tr('guideHeaderTitle')));
+      topLeft.appendChild(
+        mk('span', 'popup-guide-badge', tr('guideStepIndicator', { step: safeStep + 1, total: steps.length }))
+      );
+      const skipBtn = mk('button', 'btn ghost btn-xs', tr('guideSkipBtn'));
+      skipBtn.type = 'button';
+      skipBtn.addEventListener('click', () => {
+        popupGuideMode = 'skip_audio';
+        if (!currentSettings.onboardingCompleted) {
+          saveSettings(Object.assign({}, readSettingsFromForm(), { onboardingCompleted: true }), null, { silent: true });
+        } else {
+          renderPopupGuide(currentSettings);
+        }
+      });
+      topBar.appendChild(topLeft);
+      topBar.appendChild(skipBtn);
+      card.appendChild(topBar);
+
+      card.appendChild(mk('div', 'popup-guide-title', cur.title));
+      card.appendChild(mk('p', 'popup-guide-body', cur.body));
+
+      const actions = mk('div', 'popup-guide-actions');
+      if (cur.isAudioStep) {
+        const audioBtn = mk(
+          'button',
+          audioOn ? 'btn secondary btn-sm' : 'btn primary btn-sm',
+          audioOn ? tr('silentAudioToggleOffBtn') : tr('silentAudioToggleOnBtn')
+        );
+        audioBtn.type = 'button';
+        audioBtn.addEventListener('click', () => {
+          const next = Object.assign({}, readSettingsFromForm(), {
+            silentAudioKeepalive: !audioOn,
+            backgroundMode: !audioOn ? true : readSettingsFromForm().backgroundMode
+          });
+          saveSettings(next, tr(!audioOn ? 'hudToastSilentAudioOnTitle' : 'hudToastSilentAudioOffTitle'));
+        });
+        actions.appendChild(audioBtn);
+      }
+
+      const isLast = safeStep >= steps.length - 1;
+      const nextBtn = mk('button', 'btn primary btn-sm', isLast ? tr('guideDoneBtn') : tr('guideNextBtn'));
+      nextBtn.type = 'button';
+      nextBtn.addEventListener('click', () => {
+        if (isLast) {
+          popupGuideMode = null;
+          if (!currentSettings.onboardingCompleted) {
+            saveSettings(Object.assign({}, readSettingsFromForm(), { onboardingCompleted: true }), null, { silent: true });
+          } else {
+            renderPopupGuide(currentSettings);
+          }
+        } else {
+          popupGuideStep = safeStep + 1;
+          renderPopupGuide(currentSettings);
+        }
+      });
+      actions.appendChild(nextBtn);
+      card.appendChild(actions);
     }
 
     function init() {

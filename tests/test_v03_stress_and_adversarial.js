@@ -309,6 +309,7 @@ function runTests(test) {
         backgroundMode: true,
         autoAllow: true,
         autoContinue: true,
+        humanPacingEnabled: false,
         idleSettleMs: 1800,
         continueCooldownMs: 4000,
         maxContinuesPerTask: 10
@@ -733,7 +734,7 @@ function runTests(test) {
     let clock = 2000000;
     const today = D.getTodayKey(new Date(clock));
     const sharedStorage = {
-      [D.STORAGE_KEY]: D.mergeSettings({ enabled: true, autoAllow: true, autoContinue: true, idleSettleMs: 400, continueCooldownMs: 1000 }),
+      [D.STORAGE_KEY]: D.mergeSettings({ enabled: true, autoAllow: true, autoContinue: true, humanPacingEnabled: false, idleSettleMs: 400, continueCooldownMs: 1000 }),
       [D.STATS_KEY]: D.createEmptyStats(today)
     };
     const clone = (o) => JSON.parse(JSON.stringify(o));

@@ -59,7 +59,14 @@ body.standalone-mode {
 .appearance-inline {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+}
+
+.github-btn,
+.guide-btn,
+.theme-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .dashboard-grid {
@@ -1377,4 +1384,139 @@ body.theme-light .kw-chip.disabled {
 body.theme-light .kw-chip-del:hover {
   color: #d44c47;
   background: rgba(212, 76, 71, 0.1);
+}
+
+/* Silent Audio Keepalive Explainer & Inline 4-Step Quick Guide */
+.audio-keepalive-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.audio-keepalive-label {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.audio-keepalive-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.audio-why-pill {
+  color: #8cc4ff;
+  border-color: rgba(95, 168, 245, 0.34);
+  background: rgba(35, 131, 226, 0.12);
+  white-space: nowrap;
+}
+
+.audio-why-pill:hover {
+  background: rgba(35, 131, 226, 0.24);
+  color: #cfe6ff;
+}
+
+.audio-why-card,
+.popup-guide-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(35, 131, 226, 0.08);
+  border: 1px solid rgba(95, 168, 245, 0.26);
+}
+
+.audio-why-title,
+.popup-guide-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f1f1ef;
+}
+
+.audio-why-lead {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6bc9a4;
+}
+
+.audio-why-body,
+.popup-guide-body {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #c5c4c0;
+}
+
+.popup-guide-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.popup-guide-top-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.popup-guide-badge {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.09);
+  color: #b7b6b2;
+}
+
+.popup-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.popup-guide-card.skip-spotlight {
+  background: rgba(45, 170, 126, 0.1);
+  border-color: rgba(45, 170, 126, 0.34);
+}
+
+body.theme-light .audio-why-pill {
+  color: #1f6ec0;
+  background: #ebf3fb;
+  border-color: rgba(35, 131, 226, 0.28);
+}
+
+body.theme-light .audio-why-card,
+body.theme-light .popup-guide-card {
+  background: #f3f7fc;
+  border-color: rgba(35, 131, 226, 0.24);
+}
+
+body.theme-light .popup-guide-card.skip-spotlight {
+  background: #eff8f4;
+  border-color: rgba(15, 123, 108, 0.28);
+}
+
+body.theme-light .audio-why-title,
+body.theme-light .popup-guide-title {
+  color: #2f2d28;
+}
+
+body.theme-light .audio-why-lead {
+  color: #0f7b6c;
+}
+
+body.theme-light .audio-why-body,
+body.theme-light .popup-guide-body {
+  color: #55534d;
+}
+
+body.theme-light .popup-guide-badge {
+  background: rgba(55, 53, 47, 0.08);
+  color: #55534d;
 }

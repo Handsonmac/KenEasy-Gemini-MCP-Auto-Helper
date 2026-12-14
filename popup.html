@@ -14,13 +14,15 @@
         <div class="brand-info">
           <div class="brand-title-row">
             <h1 data-i18n="popupTitle">Gemini MCP 助手</h1>
-            <span class="badge-beta" id="popupBetaBadge" data-i18n="betaBadge" data-i18n-title="betaBadgeTitle" title="正式发布版 (v3.2.0)">v3.2.0</span>
+            <span class="badge-beta" id="popupBetaBadge" data-i18n="betaBadge" data-i18n-title="betaBadgeTitle" title="正式发布版 (v4.1.0)">v4.1.0</span>
           </div>
           <p class="subtitle" data-i18n="popupSubtitle">后台自动允许 · 无推荐自动续接 · 预设模型锁定</p>
         </div>
       </div>
       <div class="header-controls">
         <div class="appearance-inline">
+          <button type="button" id="btnOpenGitHub" class="btn secondary btn-sm github-btn" data-i18n="githubBtnLabel" data-i18n-title="githubBtnTitle" title="打开 GitHub 项目主页">GitHub</button>
+          <button type="button" id="btnOpenGuide" class="btn secondary btn-sm guide-btn" data-i18n="guideBtnLabel" data-i18n-title="guideBtnTitle">📖 教程</button>
           <select id="language" class="select-lang" aria-label="Language">
             <option value="zh-CN">简体中文</option>
             <option value="zh-TW">繁體中文</option>
@@ -35,6 +37,8 @@
         </label>
       </div>
     </header>
+
+    <section class="card popup-guide-card" id="popupGuideCard" style="display: none;"></section>
 
     <section class="stats-bar" id="statsBar">
       <div class="stat-item">
@@ -81,6 +85,10 @@
             <label class="chat-toggle-item">
               <span data-i18n="hudRowBackground">后台切屏运行</span>
               <input type="checkbox" id="chatBackgroundMode" />
+            </label>
+            <label class="chat-toggle-item">
+              <span data-i18n="hudRowSilentAudio">静音防休眠</span>
+              <input type="checkbox" id="chatSilentAudioKeepalive" />
             </label>
             <label class="chat-toggle-item">
               <span data-i18n="hudRowNotif">桌面通知</span>
@@ -151,6 +159,21 @@
             <span data-i18n="lblBgMode">后台静默运行（切屏 / 最小化不中断）</span>
             <input type="checkbox" id="backgroundMode" />
           </label>
+          <div class="toggle-row sub audio-keepalive-row">
+            <label class="audio-keepalive-label" for="silentAudioKeepalive">
+              <span data-i18n="lblSilentAudioKeepalive">静音保活音轨（防 Chrome 后台 5 分钟休眠/冻结，完全无声）</span>
+            </label>
+            <div class="audio-keepalive-controls">
+              <button type="button" id="btnSilentAudioWhyPopup" class="btn ghost btn-xs audio-why-pill" data-i18n="silentAudioWhyBtn" data-i18n-title="silentAudioWhyTip">? 为什么有音频</button>
+              <input type="checkbox" id="silentAudioKeepalive" />
+            </div>
+          </div>
+          <div class="audio-why-card" id="silentAudioWhyCard" style="display: none;">
+            <div class="audio-why-title" data-i18n="silentAudioWhyTitle">🔊 为什么标签页会显示 🔊 图标？</div>
+            <div class="audio-why-lead" data-i18n="silentAudioWhyLead">这是 Chrome 后台防休眠保活机制，全程完全无声。</div>
+            <p class="audio-why-body" data-i18n="silentAudioWhyBody1">Chrome 会自动冻结切到后台超过 5 分钟的普通网页，导致 Gemini 暂停。正在播放音频的标签页不会被冻结。</p>
+            <p class="audio-why-body" data-i18n="silentAudioWhyBody2">开启后插件会通过 Web Audio 播放人耳听不到的极低电平无声音轨，不影响听歌看视频；关闭开关或离开页面即停止，🔊 图标随即消失。</p>
+          </div>
           <label class="toggle-row">
             <span data-i18n="lblShowHud">在 Gemini 页面显示悬浮窗</span>
             <input type="checkbox" id="showHud" />

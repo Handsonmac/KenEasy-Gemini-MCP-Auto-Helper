@@ -11,7 +11,8 @@
     let toastStack = null;
     const toastTimers = new Set();
     let els = {};
-    let activePanel = null; // null | 'logs' | 'inspect' | 'model'
+    let activePanel = null; // null | 'logs' | 'inspect' | 'model' | 'guide' | 'audio_why' | 'skip_audio'
+    let guideStep = 0; // 0..3 (4-step quick guide, <=5 clicks)
     let editScope = 'chat'; // 'chat' | 'global'
     let currentState = null;
     let lastLogSignature = '';
@@ -256,6 +257,14 @@
 
       const headerActions = el('div', 'gmah-header-actions');
 
+      const githubBtn = el('button', 'gmah-icon-btn gmah-github-btn', tr('githubBtnShort'));
+      githubBtn.type = 'button';
+      githubBtn.title = tr('githubBtnTitle');
+
+      const guideBtn = el('button', 'gmah-icon-btn gmah-guide-btn', '📖');
+      guideBtn.type = 'button';
+      guideBtn.title = tr('guideBtnTitle');
+
       const langBtn = el('button', 'gmah-icon-btn gmah-lang-btn', tr('langLabel'));
       langBtn.type = 'button';
       langBtn.title = tr('langCycleTip');
@@ -268,6 +277,8 @@
       minBtn.type = 'button';
       minBtn.title = tr('minBtnTitle');
 
+      headerActions.appendChild(githubBtn);
+      headerActions.appendChild(guideBtn);
       headerActions.appendChild(langBtn);
       headerActions.appendChild(themeBtn);
       headerActions.appendChild(minBtn);
@@ -350,6 +361,24 @@
       btnBackground.type = 'button';
       rowBackground.appendChild(btnBackground);
 
+      // Row 5: Silent Audio Anti-Freeze Keepalive + "?" Why Audio Explainer Button
+      const rowSilentAudio = el('div', 'gmah-row');
+      const lblSilentAudioWrap = el('span', 'gmah-row-label');
+      const lblSilentAudio = el('span', '', tr('hudRowSilentAudio'));
+      const dotSilentAudioCustom = el('span', 'gmah-override-dot');
+      lblSilentAudioWrap.appendChild(lblSilentAudio);
+      lblSilentAudioWrap.appendChild(dotSilentAudioCustom);
+      rowSilentAudio.appendChild(lblSilentAudioWrap);
+      const silentAudioControls = el('div', 'gmah-row-controls');
+      const btnSilentAudioWhy = el('button', 'gmah-pill gmah-audio-why-btn', tr('silentAudioWhyBtnShort'));
+      btnSilentAudioWhy.type = 'button';
+      btnSilentAudioWhy.title = tr('silentAudioWhyTip');
+      const btnSilentAudio = el('button', 'gmah-pill');
+      btnSilentAudio.type = 'button';
+      silentAudioControls.appendChild(btnSilentAudioWhy);
+      silentAudioControls.appendChild(btnSilentAudio);
+      rowSilentAudio.appendChild(silentAudioControls);
+
       // Row 5: Default Model Lock Toggle + Preset Model Picker Trigger
       const rowModelLock = el('div', 'gmah-row');
       const lblModelLockWrap = el('span', 'gmah-row-label');
@@ -417,6 +446,7 @@
       body.appendChild(rowAllow);
       body.appendChild(rowContinue);
       body.appendChild(rowBackground);
+      body.appendChild(rowSilentAudio);
       body.appendChild(rowModelLock);
       body.appendChild(rowErrorBranch);
       body.appendChild(waitBar);
@@ -692,6 +722,31 @@
         if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
         if (cb.onCycleLanguage) cb.onCycleLanguage();
       });
+      githubBtn.addEventListener('click', (e) => {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        if (cb.onOpenGitHub) {
+          cb.onOpenGitHub();
+        } else {
+          const url = (D && D.GITHUB_REPO_URL) || 'https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper';
+          const win = getWindow();
+          if (win && typeof win.open === 'function') {
+            try { win.open(url, '_blank', 'noopener,noreferrer'); } catch (_) {}
+          }
+        }
+      });
+      guideBtn.addEventListener('click', (e) => {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        if (currentState && currentState.settings && currentState.settings.hudMinimized && cb.onToggleMinimize) {
+          cb.onToggleMinimize();
+        }
+        if (activePanel === 'guide') {
+          activePanel = null;
+        } else {
+          guideStep = 0;
+          activePanel = 'guide';
+        }
+        renderPanel();
+      });
 
       btnScopeChat.addEventListener('click', () => {
         if (editScope === 'chat') return;
@@ -720,6 +775,13 @@
       });
       btnBackground.addEventListener('click', () => {
         if (cb.onToggleBackground) cb.onToggleBackground(editScope);
+      });
+      btnSilentAudio.addEventListener('click', () => {
+        if (cb.onToggleSilentAudio) cb.onToggleSilentAudio(undefined, editScope);
+      });
+      btnSilentAudioWhy.addEventListener('click', () => {
+        activePanel = activePanel === 'audio_why' ? null : 'audio_why';
+        renderPanel();
       });
       btnForceRecover.addEventListener('click', () => {
         if (cb.onForceStallRecover) cb.onForceStallRecover();
@@ -756,6 +818,8 @@
         title,
         titleText,
         betaBadge,
+        githubBtn,
+        guideBtn,
         langBtn,
         themeBtn,
         minBtn,
@@ -781,6 +845,11 @@
         lblBackground,
         dotBackgroundCustom,
         btnBackground,
+        rowSilentAudio,
+        lblSilentAudio,
+        dotSilentAudioCustom,
+        btnSilentAudioWhy,
+        btnSilentAudio,
         btnForceRecover,
         rowModelLock,
         lblModelLock,
@@ -912,8 +981,11 @@
 
       if (activePanel === 'model') {
         const s = (currentState && currentState.settings) || {};
-        const prefModel = s.preferredModel || '';
-        const prefLevel = s.preferredThinkingLevel || '';
+        const g = (currentState && currentState.globalSettings) || s;
+        const effectiveScope = currentState && currentState.isNonChatPage ? 'global' : editScope;
+        const view = effectiveScope === 'global' ? g : s;
+        const prefModel = view.preferredModel || '';
+        const prefLevel = view.preferredThinkingLevel || '';
         const effectivePrefLevel =
           prefModel && prefLevel && D && typeof D.normalizeThinkingLevelForModel === 'function'
             ? D.normalizeThinkingLevelForModel(prefModel, prefLevel)
@@ -934,7 +1006,7 @@
           ? (detectedLevel && !detectedHasLevel ? `${detected} · ${detectedLevel}` : detected)
           : targetDisplay;
         const isNarrowPaused = Boolean(currentState && currentState.modelDeferredNarrow);
-        const isMismatch = Boolean(s.modelLockEnabled && currentState && currentState.modelMismatchActive);
+        const isMismatch = Boolean(view.modelLockEnabled && currentState && currentState.modelMismatchActive);
         const presets = (D && Array.isArray(D.MODEL_PRESETS) ? D.MODEL_PRESETS : ['Auto', '4 Hydrogen', '4 Neon', '4 Carbon', '4 Argon']);
         const supportedLevels =
           D && typeof D.getSupportedThinkingLevels === 'function'
@@ -975,7 +1047,7 @@
           const chip = el('button', isSelected ? 'gmah-model-chip active' : 'gmah-model-chip', name);
           chip.type = 'button';
           chip.addEventListener('click', () => {
-            if (cb.onSetPreferredModel) cb.onSetPreferredModel(name);
+            if (cb.onSetPreferredModel) cb.onSetPreferredModel(name, effectiveScope);
           });
           chipWrap.appendChild(chip);
         }
@@ -988,7 +1060,7 @@
           const anyBtn = el('button', !prefLevel ? 'gmah-thinking-chip active' : 'gmah-thinking-chip', tr('thinkingLevelAuto'));
           anyBtn.type = 'button';
           anyBtn.addEventListener('click', () => {
-            if (cb.onSetPreferredThinkingLevel) cb.onSetPreferredThinkingLevel('');
+            if (cb.onSetPreferredThinkingLevel) cb.onSetPreferredThinkingLevel('', effectiveScope);
           });
           levelWrap.appendChild(anyBtn);
           for (const lvl of supportedLevels) {
@@ -996,7 +1068,7 @@
             const lvlChip = el('button', isLvlSelected ? 'gmah-thinking-chip active' : 'gmah-thinking-chip', lvl);
             lvlChip.type = 'button';
             lvlChip.addEventListener('click', () => {
-              if (cb.onSetPreferredThinkingLevel) cb.onSetPreferredThinkingLevel(lvl);
+              if (cb.onSetPreferredThinkingLevel) cb.onSetPreferredThinkingLevel(lvl, effectiveScope);
             });
             levelWrap.appendChild(lvlChip);
           }
@@ -1008,6 +1080,188 @@
 
         const note = el('div', 'gmah-panel-meta gmah-model-hint', tr('modelPresetHint'));
         els.panel.appendChild(note);
+        ensureInViewport();
+        return;
+      }
+
+      if (activePanel === 'audio_why') {
+        const s = (currentState && currentState.settings) || {};
+        const g = (currentState && currentState.globalSettings) || s;
+        const effectiveScope = currentState && currentState.isNonChatPage ? 'global' : editScope;
+        const view = effectiveScope === 'global' ? g : s;
+        const audioOn = Boolean(view.silentAudioKeepalive);
+        const box = el('div', 'gmah-audio-why-card');
+        box.appendChild(el('div', 'gmah-audio-why-title', tr('silentAudioWhyTitle')));
+        box.appendChild(el('div', 'gmah-audio-why-lead', tr('silentAudioWhyLead')));
+        box.appendChild(el('div', 'gmah-audio-why-body', tr('silentAudioWhyBody1')));
+        box.appendChild(el('div', 'gmah-audio-why-body', tr('silentAudioWhyBody2')));
+
+        const btnRow = el('div', 'gmah-guide-actions');
+        const toggleBtn = el(
+          'button',
+          audioOn ? 'gmah-panel-mini-btn' : 'gmah-panel-mini-btn gmah-guide-primary-btn',
+          audioOn ? tr('silentAudioToggleOffBtn') : tr('silentAudioToggleOnBtn')
+        );
+        toggleBtn.type = 'button';
+        toggleBtn.addEventListener('click', () => {
+          if (cb.onToggleSilentAudio) cb.onToggleSilentAudio(!audioOn, effectiveScope);
+        });
+        const okBtn = el('button', 'gmah-panel-mini-btn', tr('silentAudioGotItBtn'));
+        okBtn.type = 'button';
+        okBtn.addEventListener('click', () => {
+          activePanel = null;
+          renderPanel();
+        });
+        btnRow.appendChild(toggleBtn);
+        btnRow.appendChild(okBtn);
+        box.appendChild(btnRow);
+        els.panel.appendChild(box);
+        ensureInViewport();
+        return;
+      }
+
+      if (activePanel === 'guide') {
+        const s = (currentState && currentState.settings) || {};
+        const g = (currentState && currentState.globalSettings) || s;
+        const effectiveScope = currentState && currentState.isNonChatPage ? 'global' : editScope;
+        const view = effectiveScope === 'global' ? g : s;
+        const audioOn = Boolean(view.silentAudioKeepalive);
+        const steps = [
+          { title: tr('guideStep1Title'), body: tr('guideStep1Body') },
+          { title: tr('guideStep2Title'), body: tr('guideStep2Body') },
+          { title: tr('guideStep3Title'), body: tr('guideStep3Body'), isAudioStep: true },
+          { title: tr('guideStep4Title'), body: tr('guideStep4Body') }
+        ];
+        const safeStep = Math.max(0, Math.min(steps.length - 1, guideStep));
+        guideStep = safeStep;
+        const cur = steps[safeStep];
+
+        const card = el('div', 'gmah-guide-card');
+        const topBar = el('div', 'gmah-guide-top');
+        const topLeft = el('div', 'gmah-guide-top-left');
+        topLeft.appendChild(el('span', 'gmah-guide-heading', tr('guideHeaderTitle')));
+        topLeft.appendChild(
+          el('span', 'gmah-guide-step-badge', tr('guideStepIndicator', { step: safeStep + 1, total: steps.length }))
+        );
+        const skipBtn = el('button', 'gmah-panel-mini-btn gmah-guide-skip-btn', tr('guideSkipBtn'));
+        skipBtn.type = 'button';
+        skipBtn.addEventListener('click', () => {
+          if (cb.onSkipOnboarding) cb.onSkipOnboarding();
+          activePanel = 'skip_audio';
+          renderPanel();
+        });
+        topBar.appendChild(topLeft);
+        topBar.appendChild(skipBtn);
+        card.appendChild(topBar);
+
+        const dots = el('div', 'gmah-guide-dots');
+        for (let i = 0; i < steps.length; i++) {
+          const d = el('button', i === safeStep ? 'gmah-guide-dot active' : 'gmah-guide-dot');
+          d.type = 'button';
+          d.setAttribute('aria-label', String(i + 1));
+          const targetIdx = i;
+          d.addEventListener('click', () => {
+            guideStep = targetIdx;
+            renderPanel();
+          });
+          dots.appendChild(d);
+        }
+        card.appendChild(dots);
+
+        card.appendChild(el('div', 'gmah-guide-step-title', cur.title));
+        card.appendChild(el('div', 'gmah-guide-step-body', cur.body));
+
+        if (cur.isAudioStep) {
+          const inlineAudioRow = el('div', 'gmah-guide-inline-actions');
+          const enableAudioBtn = el(
+            'button',
+            audioOn ? 'gmah-panel-mini-btn gmah-guide-audio-on' : 'gmah-panel-mini-btn gmah-guide-primary-btn',
+            audioOn ? tr('silentAudioToggleOffBtn') : tr('silentAudioToggleOnBtn')
+          );
+          enableAudioBtn.type = 'button';
+          enableAudioBtn.addEventListener('click', () => {
+            if (cb.onToggleSilentAudio) cb.onToggleSilentAudio(!audioOn, effectiveScope);
+          });
+          const whyBtn = el('button', 'gmah-panel-mini-btn', tr('silentAudioWhyBtn'));
+          whyBtn.type = 'button';
+          whyBtn.addEventListener('click', () => {
+            activePanel = 'audio_why';
+            renderPanel();
+          });
+          inlineAudioRow.appendChild(enableAudioBtn);
+          inlineAudioRow.appendChild(whyBtn);
+          card.appendChild(inlineAudioRow);
+        }
+
+        const footer = el('div', 'gmah-guide-actions');
+        const isLast = safeStep >= steps.length - 1;
+        const nextBtn = el(
+          'button',
+          'gmah-panel-mini-btn gmah-guide-primary-btn gmah-guide-next-btn',
+          isLast ? tr('guideDoneBtn') : tr('guideNextBtn')
+        );
+        nextBtn.type = 'button';
+        nextBtn.addEventListener('click', () => {
+          if (isLast) {
+            if (cb.onCompleteOnboarding) cb.onCompleteOnboarding();
+            activePanel = null;
+          } else {
+            guideStep = safeStep + 1;
+          }
+          renderPanel();
+        });
+        footer.appendChild(nextBtn);
+        card.appendChild(footer);
+        els.panel.appendChild(card);
+        ensureInViewport();
+        return;
+      }
+
+      if (activePanel === 'skip_audio') {
+        const s = (currentState && currentState.settings) || {};
+        const g = (currentState && currentState.globalSettings) || s;
+        const effectiveScope = currentState && currentState.isNonChatPage ? 'global' : editScope;
+        const view = effectiveScope === 'global' ? g : s;
+        const audioOn = Boolean(view.silentAudioKeepalive);
+        const card = el('div', 'gmah-skip-audio-card');
+        card.appendChild(el('div', 'gmah-skip-audio-title', tr('guideSkipAudioBannerTitle')));
+        card.appendChild(el('div', 'gmah-skip-audio-body', tr('guideSkipAudioBannerBody')));
+
+        const btnRow = el('div', 'gmah-guide-actions');
+        const enableBtn = el(
+          'button',
+          audioOn
+            ? 'gmah-panel-mini-btn gmah-guide-audio-on gmah-skip-enable-audio-btn'
+            : 'gmah-panel-mini-btn gmah-guide-primary-btn gmah-skip-enable-audio-btn',
+          audioOn ? tr('guideSkipAudioAlreadyOnBtn') : tr('guideSkipAudioEnableBtn')
+        );
+        enableBtn.type = 'button';
+        enableBtn.addEventListener('click', () => {
+          if (!audioOn && cb.onToggleSilentAudio) {
+            cb.onToggleSilentAudio(true, effectiveScope);
+          }
+          activePanel = null;
+          renderPanel();
+        });
+        const whyBtn = el('button', 'gmah-panel-mini-btn', tr('silentAudioWhyBtn'));
+        whyBtn.type = 'button';
+        whyBtn.addEventListener('click', () => {
+          activePanel = 'audio_why';
+          renderPanel();
+        });
+        const dismissBtn = el('button', 'gmah-panel-mini-btn gmah-skip-dismiss-btn', tr('guideSkipAudioDismissBtn'));
+        dismissBtn.type = 'button';
+        dismissBtn.addEventListener('click', () => {
+          activePanel = null;
+          renderPanel();
+        });
+        btnRow.appendChild(enableBtn);
+        btnRow.appendChild(whyBtn);
+        if (!audioOn) {
+          btnRow.appendChild(dismissBtn);
+        }
+        card.appendChild(btnRow);
+        els.panel.appendChild(card);
         ensureInViewport();
       }
     }
@@ -1042,10 +1296,13 @@
         chatOverride.autoAllow === true ? '1' : chatOverride.autoAllow === false ? '0' : '-',
         chatOverride.autoContinue === true ? '1' : chatOverride.autoContinue === false ? '0' : '-',
         chatOverride.backgroundMode === true ? '1' : chatOverride.backgroundMode === false ? '0' : '-',
+        chatOverride.silentAudioKeepalive === true ? '1' : chatOverride.silentAudioKeepalive === false ? '0' : '-',
         chatOverride.stallAlertEnabled === true ? '1' : chatOverride.stallAlertEnabled === false ? '0' : '-',
         chatOverride.stallAutoRecoverEnabled === true ? '1' : chatOverride.stallAutoRecoverEnabled === false ? '0' : '-',
         chatOverride.modelLockEnabled === true ? '1' : chatOverride.modelLockEnabled === false ? '0' : '-',
         chatOverride.autoBranchOnRepeatedError === true ? '1' : chatOverride.autoBranchOnRepeatedError === false ? '0' : '-',
+        typeof chatOverride.preferredModel === 'string' ? chatOverride.preferredModel : '-',
+        typeof chatOverride.preferredThinkingLevel === 'string' ? chatOverride.preferredThinkingLevel : '-',
         chatOverride.emergencyStopped ? 'E' : '-'
       ].join('');
       const availModelsSig = Array.isArray(state.availableModels) ? state.availableModels.join(',') : '';
@@ -1062,12 +1319,18 @@
         s.autoAllow ? 1 : 0,
         s.autoContinue ? 1 : 0,
         s.backgroundMode ? 1 : 0,
+        s.silentAudioKeepalive ? 1 : 0,
+        g.silentAudioKeepalive ? 1 : 0,
+        state.silentAudioState || 'off',
+        g.onboardingCompleted ? 1 : 0,
         s.stallAlertEnabled ? 1 : 0,
         s.stallAutoRecoverEnabled ? 1 : 0,
         s.modelLockEnabled ? 1 : 0,
         s.autoBranchOnRepeatedError ? 1 : 0,
         s.preferredModel || '',
         s.preferredThinkingLevel || '',
+        g.preferredModel || '',
+        g.preferredThinkingLevel || '',
         g.enabled ? 1 : 0,
         g.autoAllow ? 1 : 0,
         g.autoContinue ? 1 : 0,
@@ -1168,6 +1431,20 @@
       els.lblAllow.textContent = tr('hudRowAllow');
       els.lblContinue.textContent = tr('hudRowContinue');
       els.lblBackground.textContent = tr('hudRowBackground');
+      if (els.lblSilentAudio) {
+        els.lblSilentAudio.textContent = tr('hudRowSilentAudio');
+      }
+      if (els.githubBtn) {
+        els.githubBtn.textContent = tr('githubBtnShort');
+        els.githubBtn.title = tr('githubBtnTitle');
+      }
+      if (els.guideBtn) {
+        els.guideBtn.title = tr('guideBtnTitle');
+      }
+      if (els.btnSilentAudioWhy) {
+        els.btnSilentAudioWhy.textContent = tr('silentAudioWhyBtnShort');
+        els.btnSilentAudioWhy.title = tr('silentAudioWhyTip');
+      }
       if (els.lblModelLock) {
         els.lblModelLock.textContent = tr('hudRowModelLock');
       }
@@ -1180,8 +1457,11 @@
       }
       els.btnLogs.textContent = tr('btnLogs');
 
-      const markOverride = (rowNode, dotNode, key) => {
-        const isOverridden = effectiveScope === 'chat' && typeof chatOverride[key] === 'boolean';
+      const markOverride = (rowNode, dotNode, key, extraKeys) => {
+        let isOverridden = effectiveScope === 'chat' && typeof chatOverride[key] === 'boolean';
+        if (!isOverridden && effectiveScope === 'chat' && Array.isArray(extraKeys)) {
+          isOverridden = extraKeys.some((ek) => typeof chatOverride[ek] === 'string');
+        }
         if (rowNode) {
           rowNode.className = isOverridden ? 'gmah-row gmah-row-custom' : 'gmah-row';
         }
@@ -1194,7 +1474,8 @@
       markOverride(els.rowAllow, els.dotAllowCustom, 'autoAllow');
       markOverride(els.rowContinue, els.dotContinueCustom, 'autoContinue');
       markOverride(els.rowBackground, els.dotBackgroundCustom, 'backgroundMode');
-      markOverride(els.rowModelLock, els.dotModelLockCustom, 'modelLockEnabled');
+      markOverride(els.rowSilentAudio, els.dotSilentAudioCustom, 'silentAudioKeepalive');
+      markOverride(els.rowModelLock, els.dotModelLockCustom, 'modelLockEnabled', ['preferredModel', 'preferredThinkingLevel']);
       markOverride(els.rowErrorBranch, els.dotErrorBranchCustom, 'autoBranchOnRepeatedError');
 
       // Minimized state
@@ -1245,6 +1526,41 @@
         els.btnBackground.className = view.backgroundMode ? 'gmah-pill on' : 'gmah-pill';
       }
 
+      // Silent Audio Keepalive pill (respects active scope: chat vs global)
+      if (els.btnSilentAudio) {
+        const audioWanted = Boolean(view.silentAudioKeepalive);
+        const audioSt = state.silentAudioState || 'off';
+        if (!audioWanted) {
+          els.btnSilentAudio.textContent = tr('silentAudioStateOff');
+          els.btnSilentAudio.className = 'gmah-pill';
+          els.btnSilentAudio.title = tr('silentAudioPillEnableTip');
+        } else if (effectiveScope === 'global') {
+          els.btnSilentAudio.textContent = tr('stateOn');
+          els.btnSilentAudio.className = 'gmah-pill on';
+          els.btnSilentAudio.title = tr('silentAudioPillDisableTip');
+        } else if (!s.enabled || cbState.tripped || state.isNonChatPage || !s.backgroundMode) {
+          els.btnSilentAudio.textContent = tr('statePaused');
+          els.btnSilentAudio.className = 'gmah-pill';
+          els.btnSilentAudio.title = tr('silentAudioPillDisableTip');
+        } else if (audioSt === 'active') {
+          els.btnSilentAudio.textContent = tr('silentAudioStateActive');
+          els.btnSilentAudio.className = 'gmah-pill on';
+          els.btnSilentAudio.title = tr('silentAudioPillDisableTip');
+        } else if (audioSt === 'waiting_gesture') {
+          els.btnSilentAudio.textContent = tr('silentAudioStateWaiting');
+          els.btnSilentAudio.className = 'gmah-pill warn';
+          els.btnSilentAudio.title = tr('silentAudioPillDisableTip');
+        } else if (audioSt === 'unsupported') {
+          els.btnSilentAudio.textContent = tr('silentAudioStateUnsupported');
+          els.btnSilentAudio.className = 'gmah-pill';
+          els.btnSilentAudio.title = tr('silentAudioPillDisableTip');
+        } else {
+          els.btnSilentAudio.textContent = tr('stateOn');
+          els.btnSilentAudio.className = 'gmah-pill on';
+          els.btnSilentAudio.title = tr('silentAudioPillDisableTip');
+        }
+      }
+
       // Desktop Notification pill
       if (els.btnNotification) {
         const notifOn = Boolean(view.stallAlertEnabled);
@@ -1282,11 +1598,11 @@
         els.btnModelLock.title = lockOn ? tr('modelLockPillDisableTip') : tr('modelLockPillEnableTip');
       }
       if (els.btnModelPick) {
-        const prefModelStr = s.preferredModel ? String(s.preferredModel) : '';
+        const prefModelStr = view.preferredModel ? String(view.preferredModel) : '';
         const effLevelStr =
-          prefModelStr && s.preferredThinkingLevel && D && typeof D.normalizeThinkingLevelForModel === 'function'
-            ? D.normalizeThinkingLevelForModel(prefModelStr, s.preferredThinkingLevel)
-            : (prefModelStr && s.preferredThinkingLevel ? String(s.preferredThinkingLevel) : '');
+          prefModelStr && view.preferredThinkingLevel && D && typeof D.normalizeThinkingLevelForModel === 'function'
+            ? D.normalizeThinkingLevelForModel(prefModelStr, view.preferredThinkingLevel)
+            : (prefModelStr && view.preferredThinkingLevel ? String(view.preferredThinkingLevel) : '');
         const fullPrefLabel = prefModelStr
           ? (effLevelStr ? `${prefModelStr} · ${effLevelStr}` : prefModelStr)
           : tr('modelUnset');
@@ -1414,6 +1730,8 @@
         if (!isTypingInModelInput) {
           renderPanel();
         }
+      } else if (activePanel === 'guide' || activePanel === 'audio_why' || activePanel === 'skip_audio') {
+        renderPanel();
       }
     }
 
@@ -1528,6 +1846,16 @@
         activePanel = mode;
         renderPanel();
       },
+      openGuide: (stepIdx) => {
+        guideStep = typeof stepIdx === 'number' && Number.isFinite(stepIdx) ? Math.max(0, Math.min(3, Math.floor(stepIdx))) : 0;
+        activePanel = 'guide';
+        renderPanel();
+      },
+      openAudioWhy: () => {
+        activePanel = 'audio_why';
+        renderPanel();
+      },
+      getGuideStep: () => guideStep,
       getPosition: () => ({
         left: container && container.style.left ? parseFloat(container.style.left) : null,
         top: container && container.style.top ? parseFloat(container.style.top) : null

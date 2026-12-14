@@ -6,16 +6,50 @@
   const CHAT_OVERRIDES_KEY = 'gmah_chat_overrides_v1';
   const SETTINGS_VERSION = 12;
   const MAX_CHAT_OVERRIDES = 100;
+  const GITHUB_REPO_URL = 'https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper';
+
+  const ANTI_BOT_KEYWORDS = [
+    '流量有異常情況',
+    '流量有異常',
+    '異常流量',
+    '系統偵測到您的電腦網路',
+    '偵測到您的電腦網路送出的流量',
+    '我不是機器人',
+    '進行人機驗證',
+    '人機驗證',
+    '检测到您的计算机网络中存在异常流量',
+    '检测到您的计算机网络',
+    '异常流量',
+    '流量异常',
+    '我不是机器人',
+    '人机验证',
+    'unusual traffic',
+    'detected unusual traffic',
+    'our systems have detected unusual traffic',
+    'automated queries',
+    'not a robot',
+    'verify you are human',
+    '異常なトラフィック',
+    'トラフィックが検出されました',
+    'ロボットではありません',
+    '自動化されたクエリ'
+  ];
 
   const CHAT_OVERRIDE_KEYS = [
     'enabled',
     'autoAllow',
     'autoContinue',
     'backgroundMode',
+    'silentAudioKeepalive',
     'stallAlertEnabled',
     'stallAutoRecoverEnabled',
     'modelLockEnabled',
     'autoBranchOnRepeatedError'
+  ];
+
+  const CHAT_STRING_OVERRIDE_KEYS = [
+    'preferredModel',
+    'preferredThinkingLevel'
   ];
 
   const MODEL_PRESETS = [
@@ -170,6 +204,8 @@
     autoContinue: true,
     backgroundMode: true,
     preventTabDiscard: true,
+    silentAudioKeepalive: false,
+    onboardingCompleted: false,
     showHud: true,
     hudMinimized: false,
 
@@ -561,7 +597,7 @@
       '生成を続ける'
     ],
 
-    // Hard quota / rate-limit cues: immediately trip circuit breaker (never spam-retry quota limits)
+    // Hard quota / rate-limit / anti-bot cues: immediately trip circuit breaker (never spam-retry)
     quotaErrorKeywords: [
       'reached your limit',
       'usage limit',
@@ -571,6 +607,11 @@
       'quota exceeded',
       'too many requests',
       'try again later',
+      'unusual traffic',
+      'detected unusual traffic',
+      'automated queries',
+      'not a robot',
+      'verify you are human',
       '额度已用完',
       '額度已用完',
       '已达上限',
@@ -586,10 +627,23 @@
       '請求過於頻繁',
       '稍后再试',
       '稍後再試',
+      '异常流量',
+      '流量异常',
+      '異常流量',
+      '流量有異常情況',
+      '流量有異常',
+      '系統偵測到您的電腦網路',
+      '检测到您的计算机网络',
+      '我不是机器人',
+      '我不是機器人',
+      '人机验证',
+      '人機驗證',
       '上限に達しました',
       '利用制限',
       'リクエストが多すぎます',
-      'しばらくしてから'
+      'しばらくしてから',
+      '異常なトラフィック',
+      'ロボットではありません'
     ],
 
     // Recoverable transient UI / network / MCP / server error cues: auto-retry & optionally auto-branch after >10 failures
@@ -670,9 +724,9 @@
     'zh-CN': {
       langLabel: '简体',
       hudTitle: 'MCP 助手',
-      betaBadge: '3.2.0',
-      betaBadgeTitle: '正式发布版 (3.2.0)',
-      hudTitleTip: '按住左键拖拽 · 点击标题折叠展开 · 3.2.0',
+      betaBadge: '4.1.0',
+      betaBadgeTitle: '正式发布版 (4.1.0)',
+      hudTitleTip: '按住左键拖拽 · 点击标题折叠展开 · 4.1.0',
       minBtnTitle: '最小化 / 展开',
       themeToggleToLight: '切换浅色模式',
       themeToggleToDark: '切换深色模式',
@@ -745,7 +799,7 @@
       inspectAddedAllow: '已加允许 ✓',
       inspectAddCont: '+继续词',
       inspectAddedCont: '已加继续 ✓',
-      logReady: '🚀 Gemini MCP Auto Helper 3.2.0 已就绪',
+      logReady: '🚀 Gemini MCP Auto Helper 4.1.0 已就绪',
       logClickedAllow: '✅ 自动点击[{tag}]：「{label}」',
       logRetriedAllow: '🔁 后台重试点击允许：「{label}」 ({attempt}/{max})',
       logClickedContinue: '▶️ 自动点击继续：「{label}」 ({task}/{max})',
@@ -777,7 +831,7 @@
       tagSingleAllow: '允许',
       popupTitle: 'Gemini MCP 助手',
       popupSubtitle: '后台自动允许 · 无推荐自动续接 · 预设模型锁定',
-      popupBetaNotice: '✅ 正式发布版 (3.2.0)',
+      popupBetaNotice: '✅ 正式发布版 (4.1.0)',
       popupMasterTitle: '总开关',
       popupThemeLight: '☀️ 浅色模式',
       popupThemeDark: '🌙 深色模式',
@@ -1059,14 +1113,66 @@
       hudModelStateLockedMatch: '✓ 已锁定「{target}」· 页面当前：{current}',
       hudModelStateLockedMismatch: '⚠️ 锁定「{target}」≠ 页面当前「{current}」',
       hudModelStateNarrow: '📐 窄屏暂缓校验（目标：{target}）',
-      hudModelStateUnset: '未指定默认模型（点选预设或在 Gemini 中选择）'
+      hudModelStateUnset: '未指定默认模型（点选预设或在 Gemini 中选择）',
+      hudRowSilentAudio: '静音防休眠',
+      lblSilentAudioKeepalive: '静音保活音轨（防 Chrome 后台 5 分钟休眠/冻结，完全无声）',
+      silentAudioPillEnableTip: '开启后播放无声 Web Audio 音轨，阻止 Chrome 后台冻结本标签页',
+      silentAudioPillDisableTip: '点击关闭静音防休眠（标签页 🔊 图标会随即消失）',
+      silentAudioWhyBtn: '? 为什么有音频',
+      silentAudioWhyBtnShort: '?',
+      silentAudioWhyTip: '为什么浏览器标签页会出现 🔊 图标？（点此查看）',
+      silentAudioWhyTitle: '🔊 为什么标签页会显示 🔊 图标？',
+      silentAudioWhyLead: '这是 Chrome 后台防休眠保活机制，全程完全无声。',
+      silentAudioWhyBody1: 'Chrome 会自动冻结切到后台超过 5 分钟的普通网页，导致 Gemini 暂停。正在播放音频的标签页不会被冻结。',
+      silentAudioWhyBody2: '开启后插件会通过 Web Audio 播放人耳听不到的极低电平无声音轨，不影响听歌看视频；关闭开关或离开页面即停止，🔊 图标随即消失。',
+      silentAudioStateActive: '🔊 无声保活',
+      silentAudioStateWaiting: '⏳ 点页激活',
+      silentAudioStateOff: '已关闭',
+      silentAudioStateUnsupported: '不支持',
+      silentAudioToggleOnBtn: '🔊 开启静音防休眠',
+      silentAudioToggleOffBtn: '🔇 关闭静音防休眠',
+      silentAudioGotItBtn: '知道了',
+      hudToastSilentAudioOnTitle: '🔊 已开启「静音防休眠」',
+      hudToastSilentAudioOnDetail: '已启动无声保活音轨，切屏或后台时此对话不会被 Chrome 冻结',
+      hudToastSilentAudioWaitingDetail: '已开启，点击页面任意处即可激活无声保活音轨',
+      hudToastSilentAudioOffTitle: '🔇 已关闭「静音防休眠」',
+      hudToastSilentAudioOffDetail: '无声保活音轨已停止，标签页 🔊 图标会随即消失',
+      logSilentAudioOn: '🔊 静音保活音轨已启动（防 Chrome 后台冻结）',
+      logSilentAudioWaiting: '⏳ 静音保活已开启，点击页面任意处后自动激活',
+      logSilentAudioOff: '🔇 静音保活音轨已停止',
+      guideBtnTitle: '打开极简上手教程',
+      guideBtnLabel: '📖 教程',
+      guideHeaderTitle: '✨ 10 秒上手',
+      guideStepIndicator: '第 {step} / {total} 步',
+      guideSkipBtn: '跳过 Skip',
+      guideNextBtn: '下一步 →',
+      guideDoneBtn: '开始使用 ✓',
+      guideStep1Title: '1. 自动允许 & 自动继续',
+      guideStep1Body: 'MCP 授权弹窗和「继续」按钮会自动点，不用盯着屏幕。',
+      guideStep2Title: '2. 区分「本对话」与「全局默认」',
+      guideStep2Body: '点顶部「本对话」只改当前窗口，切到「全局默认」才改全部对话。',
+      guideStep3Title: '3. 🔊 静音防休眠（推荐）',
+      guideStep3Body: '切屏 5 分钟怕被 Chrome 冻结？开启下方无声保活，后台也能一直跑。',
+      guideStep4Title: '4. 随时暂停或微调',
+      guideStep4Body: '点「插件状态」可一键暂停，点「⚙ 详细设置」调整更多选项。',
+      guideSkipAudioBannerTitle: '💡 切屏怕停住？推荐开启「🔊 静音防休眠」',
+      guideSkipAudioBannerBody: '开启后播放完全无声的保活音轨，防止 Chrome 后台 5 分钟冻结本对话。',
+      guideSkipAudioEnableBtn: '🔊 开启静音防休眠',
+      guideSkipAudioAlreadyOnBtn: '✓ 已开启，知道了',
+      guideSkipAudioDismissBtn: '暂不开启',
+      githubBtnLabel: 'GitHub',
+      githubBtnShort: 'GH',
+      githubBtnTitle: '打开 GitHub 项目主页',
+      breakerReasonAntiBot: '检测到 Google 异常流量 / 人机验证，已立即停机保护，请稍后手动验证再继续',
+      hudStatusHumanPacingWait: '🛡️ 拟人防风控等待中 ({secs}s)...',
+      logAntiBotTripped: '🛡️ 检测到异常流量 / 人机验证（「{kw}」），已立即停止自动化'
     },
     'zh-TW': {
       langLabel: '繁體',
       hudTitle: 'MCP 助手',
-      betaBadge: '3.2.0',
-      betaBadgeTitle: '正式發布版 (3.2.0)',
-      hudTitleTip: '按住左鍵拖曳 · 點擊標題折疊展開 · 3.2.0',
+      betaBadge: '4.1.0',
+      betaBadgeTitle: '正式發布版 (4.1.0)',
+      hudTitleTip: '按住左鍵拖曳 · 點擊標題折疊展開 · 4.1.0',
       minBtnTitle: '最小化 / 展開',
       themeToggleToLight: '切換淺色模式',
       themeToggleToDark: '切換深色模式',
@@ -1139,7 +1245,7 @@
       inspectAddedAllow: '已加允許 ✓',
       inspectAddCont: '+繼續詞',
       inspectAddedCont: '已加繼續 ✓',
-      logReady: '🚀 Gemini MCP Auto Helper 3.2.0 已就緒',
+      logReady: '🚀 Gemini MCP Auto Helper 4.1.0 已就緒',
       logClickedAllow: '✅ 自動點擊[{tag}]：「{label}」',
       logRetriedAllow: '🔁 背景重試點擊允許：「{label}」 ({attempt}/{max})',
       logClickedContinue: '▶️ 自動點擊繼續：「{label}」 ({task}/{max})',
@@ -1171,7 +1277,7 @@
       tagSingleAllow: '允許',
       popupTitle: 'Gemini MCP 助手',
       popupSubtitle: '背景自動允許 · 無推薦自動續接 · 預設模型鎖定',
-      popupBetaNotice: '✅ 正式發布版 (3.2.0)',
+      popupBetaNotice: '✅ 正式發布版 (4.1.0)',
       popupMasterTitle: '總開關',
       popupThemeLight: '☀️ 淺色模式',
       popupThemeDark: '🌙 深色模式',
@@ -1453,14 +1559,66 @@
       hudModelStateLockedMatch: '✓ 已鎖定「{target}」· 頁面目前：{current}',
       hudModelStateLockedMismatch: '⚠️ 鎖定「{target}」≠ 頁面目前「{current}」',
       hudModelStateNarrow: '📐 窄窗暫緩校驗（目標：{target}）',
-      hudModelStateUnset: '未指定預設模型（點選預設或在 Gemini 中選擇）'
+      hudModelStateUnset: '未指定預設模型（點選預設或在 Gemini 中選擇）',
+      hudRowSilentAudio: '靜音防休眠',
+      lblSilentAudioKeepalive: '靜音保活音軌（防 Chrome 後台 5 分鐘休眠/凍結，完全無聲）',
+      silentAudioPillEnableTip: '開啟後播放無聲 Web Audio 音軌，阻止 Chrome 後台凍結本分頁',
+      silentAudioPillDisableTip: '點擊關閉靜音防休眠（分頁 🔊 圖示會隨即消失）',
+      silentAudioWhyBtn: '? 為何有音訊',
+      silentAudioWhyBtnShort: '?',
+      silentAudioWhyTip: '為什麼瀏覽器分頁會出現 🔊 圖示？（點此查看）',
+      silentAudioWhyTitle: '🔊 為什麼分頁會顯示 🔊 圖示？',
+      silentAudioWhyLead: '這是 Chrome 後台防休眠保活機制，全程完全無聲。',
+      silentAudioWhyBody1: 'Chrome 會自動凍結切到後台超過 5 分鐘的一般網頁，導致 Gemini 暫停。正在播放音訊的分頁不會被凍結。',
+      silentAudioWhyBody2: '開啟後外掛會透過 Web Audio 播放人耳聽不到的極低電平無聲音軌，不影響聽歌看影片；關閉開關或離開頁面即停止，🔊 圖示隨即消失。',
+      silentAudioStateActive: '🔊 無聲保活',
+      silentAudioStateWaiting: '⏳ 點頁啟動',
+      silentAudioStateOff: '已關閉',
+      silentAudioStateUnsupported: '不支援',
+      silentAudioToggleOnBtn: '🔊 開啟靜音防休眠',
+      silentAudioToggleOffBtn: '🔇 關閉靜音防休眠',
+      silentAudioGotItBtn: '知道了',
+      hudToastSilentAudioOnTitle: '🔊 已開啟「靜音防休眠」',
+      hudToastSilentAudioOnDetail: '已啟動無聲保活音軌，切頁或後台時此對話不會被 Chrome 凍結',
+      hudToastSilentAudioWaitingDetail: '已開啟，點擊頁面任意處即可啟動無聲保活音軌',
+      hudToastSilentAudioOffTitle: '🔇 已關閉「靜音防休眠」',
+      hudToastSilentAudioOffDetail: '無聲保活音軌已停止，分頁 🔊 圖示會隨即消失',
+      logSilentAudioOn: '🔊 靜音保活音軌已啟動（防 Chrome 後台凍結）',
+      logSilentAudioWaiting: '⏳ 靜音保活已開啟，點擊頁面任意處後自動啟動',
+      logSilentAudioOff: '🔇 靜音保活音軌已停止',
+      guideBtnTitle: '開啟極簡上手教學',
+      guideBtnLabel: '📖 教學',
+      guideHeaderTitle: '✨ 10 秒上手',
+      guideStepIndicator: '第 {step} / {total} 步',
+      guideSkipBtn: '跳過 Skip',
+      guideNextBtn: '下一步 →',
+      guideDoneBtn: '開始使用 ✓',
+      guideStep1Title: '1. 自動允許 & 自動繼續',
+      guideStep1Body: 'MCP 授權彈窗和「繼續」按鈕會自動點，不用盯著螢幕。',
+      guideStep2Title: '2. 區分「本對話」與「全域預設」',
+      guideStep2Body: '點頂部「本對話」只改目前視窗，切到「全域預設」才改全部對話。',
+      guideStep3Title: '3. 🔊 靜音防休眠（推薦）',
+      guideStep3Body: '切頁 5 分鐘怕被 Chrome 凍結？開啟下方無聲保活，後台也能一直跑。',
+      guideStep4Title: '4. 隨時暫停或微調',
+      guideStep4Body: '點「外掛狀態」可一鍵暫停，點「⚙ 詳細設定」調整更多選項。',
+      guideSkipAudioBannerTitle: '💡 切頁怕停住？推薦開啟「🔊 靜音防休眠」',
+      guideSkipAudioBannerBody: '開啟後播放完全無聲的保活音軌，防止 Chrome 後台 5 分鐘凍結本對話。',
+      guideSkipAudioEnableBtn: '🔊 開啟靜音防休眠',
+      guideSkipAudioAlreadyOnBtn: '✓ 已開啟，知道了',
+      guideSkipAudioDismissBtn: '暫不開啟',
+      githubBtnLabel: 'GitHub',
+      githubBtnShort: 'GH',
+      githubBtnTitle: '開啟 GitHub 專案主頁',
+      breakerReasonAntiBot: '偵測到 Google 異常流量 / 人機驗證，已立即停機保護，請稍後手動驗證再繼續',
+      hudStatusHumanPacingWait: '🛡️ 擬人防風控等待中 ({secs}s)...',
+      logAntiBotTripped: '🛡️ 偵測到異常流量 / 人機驗證（「{kw}」），已立即停止自動化'
     },
     en: {
       langLabel: 'EN',
       hudTitle: 'MCP Helper',
-      betaBadge: '3.2.0',
-      betaBadgeTitle: 'Stable Release (3.2.0)',
-      hudTitleTip: 'Hold & drag to move · Click title to collapse · 3.2.0',
+      betaBadge: '4.1.0',
+      betaBadgeTitle: 'Stable Release (4.1.0)',
+      hudTitleTip: 'Hold & drag to move · Click title to collapse · 4.1.0',
       minBtnTitle: 'Minimize / Expand',
       themeToggleToLight: 'Switch to Light Mode',
       themeToggleToDark: 'Switch to Dark Mode',
@@ -1533,7 +1691,7 @@
       inspectAddedAllow: 'Added ✓',
       inspectAddCont: '+Continue',
       inspectAddedCont: 'Added ✓',
-      logReady: '🚀 Gemini MCP Auto Helper 3.2.0 ready',
+      logReady: '🚀 Gemini MCP Auto Helper 4.1.0 ready',
       logClickedAllow: '✅ Auto-clicked [{tag}]: "{label}"',
       logRetriedAllow: '🔁 Background retry Allow: "{label}" ({attempt}/{max})',
       logClickedContinue: '▶️ Auto-clicked Continue: "{label}" ({task}/{max})',
@@ -1565,7 +1723,7 @@
       tagSingleAllow: 'Allow',
       popupTitle: 'Gemini MCP Helper',
       popupSubtitle: 'True BG Run · Missing-Chip Auto-Send · Preset Model Lock',
-      popupBetaNotice: '✅ Stable Release (3.2.0)',
+      popupBetaNotice: '✅ Stable Release (4.1.0)',
       popupMasterTitle: 'Master Switch',
       popupThemeLight: '☀️ Light',
       popupThemeDark: '🌙 Dark',
@@ -1847,14 +2005,66 @@
       hudModelStateLockedMatch: '✓ Locked "{target}" · Active: {current}',
       hudModelStateLockedMismatch: '⚠️ Locked "{target}" ≠ Active "{current}"',
       hudModelStateNarrow: '📐 Narrow screen paused (Target: {target})',
-      hudModelStateUnset: 'No default model yet (pick a preset or select in Gemini)'
+      hudModelStateUnset: 'No default model yet (pick a preset or select in Gemini)',
+      hudRowSilentAudio: 'Silent Audio',
+      lblSilentAudioKeepalive: 'Silent Audio Keepalive (prevents Chrome 5-min background freeze, 100% silent)',
+      silentAudioPillEnableTip: 'Plays an inaudible Web Audio track so Chrome does not freeze this tab in the background',
+      silentAudioPillDisableTip: 'Turn off Silent Audio Keepalive (the 🔊 tab icon disappears immediately)',
+      silentAudioWhyBtn: '? Why audio',
+      silentAudioWhyBtnShort: '?',
+      silentAudioWhyTip: 'Why does the tab show a 🔊 icon? (Click for details)',
+      silentAudioWhyTitle: '🔊 Why does this tab show a 🔊 icon?',
+      silentAudioWhyLead: 'This keeps the tab awake in the background with a completely silent track.',
+      silentAudioWhyBody1: 'Chrome freezes inactive background tabs after 5 minutes, pausing Gemini. Tabs with active Web Audio are exempt from freezing.',
+      silentAudioWhyBody2: 'While enabled, the extension outputs an inaudible 18Hz Web Audio signal that never affects your music or videos. Turning it off or leaving the chat stops it immediately.',
+      silentAudioStateActive: '🔊 Active',
+      silentAudioStateWaiting: '⏳ Click page',
+      silentAudioStateOff: 'Off',
+      silentAudioStateUnsupported: 'N/A',
+      silentAudioToggleOnBtn: '🔊 Enable Silent Audio',
+      silentAudioToggleOffBtn: '🔇 Turn Off Silent Audio',
+      silentAudioGotItBtn: 'Got it',
+      hudToastSilentAudioOnTitle: '🔊 Silent Audio Keepalive On',
+      hudToastSilentAudioOnDetail: 'Silent keepalive active — Chrome will not freeze this tab in the background',
+      hudToastSilentAudioWaitingDetail: 'Enabled — click anywhere on the page once to activate silent keepalive',
+      hudToastSilentAudioOffTitle: '🔇 Silent Audio Keepalive Off',
+      hudToastSilentAudioOffDetail: 'Silent keepalive stopped; the 🔊 tab icon will disappear',
+      logSilentAudioOn: '🔊 Silent Audio Keepalive active (prevents Chrome background freeze)',
+      logSilentAudioWaiting: '⏳ Silent Audio Keepalive armed; click page once to activate',
+      logSilentAudioOff: '🔇 Silent Audio Keepalive stopped',
+      guideBtnTitle: 'Open Quick Guide',
+      guideBtnLabel: '📖 Guide',
+      guideHeaderTitle: '✨ 10-Second Guide',
+      guideStepIndicator: 'Step {step} / {total}',
+      guideSkipBtn: 'Skip',
+      guideNextBtn: 'Next →',
+      guideDoneBtn: 'Get Started ✓',
+      guideStep1Title: '1. Auto-Allow & Auto-Continue',
+      guideStep1Body: 'Clicks MCP "Always allow" and "Continue" automatically so you can multitask.',
+      guideStep2Title: '2. "This chat" vs "Global"',
+      guideStep2Body: 'Use "This chat" to edit only the current tab, or "Global" for all chats.',
+      guideStep3Title: '3. 🔊 Silent Audio Keepalive (Tip)',
+      guideStep3Body: 'Chrome freezes background tabs after 5 min. Turn this on to keep running silently.',
+      guideStep4Title: '4. Pause or Tweak Anytime',
+      guideStep4Body: 'Click "Extension" to pause anytime, or "⚙ Settings" for more options.',
+      guideSkipAudioBannerTitle: '💡 Tip: Turn on "🔊 Silent Audio" for Background Runs',
+      guideSkipAudioBannerBody: 'Plays an inaudible track so Chrome will not freeze this chat after 5 minutes.',
+      guideSkipAudioEnableBtn: '🔊 Enable Silent Audio',
+      guideSkipAudioAlreadyOnBtn: '✓ Already On',
+      guideSkipAudioDismissBtn: 'Later',
+      githubBtnLabel: 'GitHub',
+      githubBtnShort: 'GH',
+      githubBtnTitle: 'Open GitHub Repository',
+      breakerReasonAntiBot: 'Google unusual traffic / CAPTCHA detected — paused automatically; please verify manually and wait before resuming',
+      hudStatusHumanPacingWait: '🛡️ Human anti-bot pause ({secs}s)...',
+      logAntiBotTripped: '🛡️ Detected unusual traffic / CAPTCHA ("{kw}"); halted immediately'
     },
     ja: {
       langLabel: '日本語',
       hudTitle: 'MCP ヘルパー',
-      betaBadge: '3.2.0',
-      betaBadgeTitle: '正式リリース版 (3.2.0)',
-      hudTitleTip: '左押下ドラッグで移動 · クリックで開閉 · 3.2.0',
+      betaBadge: '4.1.0',
+      betaBadgeTitle: '正式リリース版 (4.1.0)',
+      hudTitleTip: '左押下ドラッグで移動 · クリックで開閉 · 4.1.0',
       minBtnTitle: '最小化 / 展開',
       themeToggleToLight: 'ライトモードへ切替',
       themeToggleToDark: 'ダークモードへ切替',
@@ -1927,7 +2137,7 @@
       inspectAddedAllow: '追加済 ✓',
       inspectAddCont: '+続行語',
       inspectAddedCont: '追加済 ✓',
-      logReady: '🚀 Gemini MCP Auto Helper 3.2.0 準備完了',
+      logReady: '🚀 Gemini MCP Auto Helper 4.1.0 準備完了',
       logClickedAllow: '✅ 自動クリック[{tag}]: 「{label}」',
       logRetriedAllow: '🔁 バックグラウンド再試行(許可): 「{label}」 ({attempt}/{max})',
       logClickedContinue: '▶️ 自動続行クリック: 「{label}」 ({task}/{max})',
@@ -1959,7 +2169,7 @@
       tagSingleAllow: '許可',
       popupTitle: 'Gemini MCP ヘルパー',
       popupSubtitle: 'バックグラウンド対応 · 候補欠落時の自動送信 · プリセット固定',
-      popupBetaNotice: '✅ 正式リリース版 (3.2.0)',
+      popupBetaNotice: '✅ 正式リリース版 (4.1.0)',
       popupMasterTitle: 'マスタースイッチ',
       popupThemeLight: '☀️ ライト',
       popupThemeDark: '🌙 ダーク',
@@ -2241,7 +2451,59 @@
       hudModelStateLockedMatch: '✓ 固定「{target}」· 現在：{current}',
       hudModelStateLockedMismatch: '⚠️ 固定「{target}」≠ 現在「{current}」',
       hudModelStateNarrow: '📐 狭幅のため保留中（対象：{target}）',
-      hudModelStateUnset: '既定モデル未設定（プリセットまたは Gemini で選択）'
+      hudModelStateUnset: '既定モデル未設定（プリセットまたは Gemini で選択）',
+      hudRowSilentAudio: '無音スリープ防止',
+      lblSilentAudioKeepalive: '無音キープアライブ音声（Chrome の5分後バックグラウンド凍結を防止・完全無音）',
+      silentAudioPillEnableTip: '聞こえない Web Audio 無音トラックで Chrome のバックグラウンド凍結を防ぎます',
+      silentAudioPillDisableTip: '無音キープアライブをオフ（タブの 🔊 アイコンはすぐ消えます）',
+      silentAudioWhyBtn: '? なぜ音声?',
+      silentAudioWhyBtnShort: '?',
+      silentAudioWhyTip: 'タブに 🔊 アイコンが表示される理由（クリックで表示）',
+      silentAudioWhyTitle: '🔊 タブに 🔊 アイコンが出る理由',
+      silentAudioWhyLead: 'Chrome のバックグラウンド凍結を防ぐための完全無音トラックです。',
+      silentAudioWhyBody1: 'Chrome は裏画面で 5 分経過したタブを自動凍結しますが、音声再生中のタブは凍結対象外になります。',
+      silentAudioWhyBody2: 'Web Audio で聞こえない 18Hz の無音信号を出力するため、音楽や動画の邪魔になりません。オフにするかページを離れると即停止します。',
+      silentAudioStateActive: '🔊 稼働中',
+      silentAudioStateWaiting: '⏳ 画面クリックで起動',
+      silentAudioStateOff: 'オフ',
+      silentAudioStateUnsupported: '非対応',
+      silentAudioToggleOnBtn: '🔊 無音スリープ防止をオン',
+      silentAudioToggleOffBtn: '🔇 無音スリープ防止をオフ',
+      silentAudioGotItBtn: 'わかりました',
+      hudToastSilentAudioOnTitle: '🔊 「無音スリープ防止」をオン',
+      hudToastSilentAudioOnDetail: '無音キープアライブ稼働中 — バックグラウンドでも凍結されません',
+      hudToastSilentAudioWaitingDetail: 'オンにしました。ページ内を1回クリックすると稼働します',
+      hudToastSilentAudioOffTitle: '🔇 「無音スリープ防止」をオフ',
+      hudToastSilentAudioOffDetail: '無音キープアライブを停止しました。🔊 アイコンは消えます',
+      logSilentAudioOn: '🔊 無音キープアライブを開始（Chrome バックグラウンド凍結を防止）',
+      logSilentAudioWaiting: '⏳ 無音キープアライブ待機中（ページクリックで自動起動）',
+      logSilentAudioOff: '🔇 無音キープアライブを停止しました',
+      guideBtnTitle: 'かんたんガイドを開く',
+      guideBtnLabel: '📖 ガイド',
+      guideHeaderTitle: '✨ 10秒ガイド',
+      guideStepIndicator: 'ステップ {step} / {total}',
+      guideSkipBtn: 'スキップ (Skip)',
+      guideNextBtn: '次へ →',
+      guideDoneBtn: 'はじめる ✓',
+      guideStep1Title: '1. 自動許可 & 自動続行',
+      guideStep1Body: 'MCP の「常に許可」と「続行」を自動クリックします。',
+      guideStep2Title: '2. 「この会話」と「全体既定」',
+      guideStep2Body: '「この会話」はこのタブだけ、「全体既定」は全チャットに反映されます。',
+      guideStep3Title: '3. 🔊 無音スリープ防止（おすすめ）',
+      guideStep3Body: '裏画面 5 分での Chrome 凍結を、完全無音の保活トラックで防ぎます。',
+      guideStep4Title: '4. いつでも一時停止・調整',
+      guideStep4Body: '「状態」からすぐ一時停止でき、「⚙ 詳細設定」で細かく調整できます。',
+      guideSkipAudioBannerTitle: '💡 裏画面での停止対策に「🔊 無音スリープ防止」',
+      guideSkipAudioBannerBody: '完全無音の保活トラックで、Chrome による 5 分後のタブ凍結を防ぎます。',
+      guideSkipAudioEnableBtn: '🔊 無音スリープ防止をオン',
+      guideSkipAudioAlreadyOnBtn: '✓ オン済み',
+      guideSkipAudioDismissBtn: 'あとで',
+      githubBtnLabel: 'GitHub',
+      githubBtnShort: 'GH',
+      githubBtnTitle: 'GitHub リポジトリを開く',
+      breakerReasonAntiBot: 'Google の異常トラフィック / CAPTCHA を検出したため即停止しました。手動確認後しばらく待ってから再開してください',
+      hudStatusHumanPacingWait: '🛡️ 人間ペース待機中 ({secs}s)...',
+      logAntiBotTripped: '🛡️ 異常トラフィック / CAPTCHA（「{kw}」）を検出したため自動化を停止しました'
     }
   };
 
@@ -2840,6 +3102,14 @@
         typeof src.preventTabDiscard === 'boolean'
           ? src.preventTabDiscard
           : DEFAULT_SETTINGS.preventTabDiscard,
+      silentAudioKeepalive:
+        typeof src.silentAudioKeepalive === 'boolean'
+          ? src.silentAudioKeepalive
+          : DEFAULT_SETTINGS.silentAudioKeepalive,
+      onboardingCompleted:
+        typeof src.onboardingCompleted === 'boolean'
+          ? src.onboardingCompleted
+          : DEFAULT_SETTINGS.onboardingCompleted,
       showHud: typeof src.showHud === 'boolean' ? src.showHud : DEFAULT_SETTINGS.showHud,
       hudMinimized:
         typeof src.hudMinimized === 'boolean' ? src.hudMinimized : DEFAULT_SETTINGS.hudMinimized,
@@ -3368,6 +3638,17 @@
         out[key] = raw[key];
       }
     }
+    if (Object.prototype.hasOwnProperty.call(raw, 'preferredModel') && typeof raw.preferredModel === 'string') {
+      const cleanModel = sanitizeModelName(raw.preferredModel, '');
+      if (cleanModel) out.preferredModel = cleanModel;
+    }
+    if (
+      Object.prototype.hasOwnProperty.call(raw, 'preferredThinkingLevel') &&
+      typeof raw.preferredThinkingLevel === 'string'
+    ) {
+      const cleanLevel = sanitizeModelName(raw.preferredThinkingLevel, '');
+      out.preferredThinkingLevel = cleanLevel;
+    }
     if (raw.emergencyStopped === true) {
       out.emergencyStopped = true;
     }
@@ -3382,6 +3663,9 @@
     if (override.emergencyStopped === true) return true;
     for (const key of CHAT_OVERRIDE_KEYS) {
       if (typeof override[key] === 'boolean') return true;
+    }
+    for (const key of CHAT_STRING_OVERRIDE_KEYS) {
+      if (typeof override[key] === 'string') return true;
     }
     return false;
   }
@@ -3416,6 +3700,23 @@
         effective[key] = chatOverride[key];
       }
     }
+    if (typeof chatOverride.preferredModel === 'string') {
+      const cleanModel = sanitizeModelName(chatOverride.preferredModel, '');
+      if (cleanModel) {
+        effective.preferredModel = cleanModel;
+      }
+    }
+    if (typeof chatOverride.preferredThinkingLevel === 'string') {
+      effective.preferredThinkingLevel = normalizeThinkingLevelForModel(
+        effective.preferredModel,
+        chatOverride.preferredThinkingLevel
+      );
+    } else if (typeof chatOverride.preferredModel === 'string') {
+      effective.preferredThinkingLevel = normalizeThinkingLevelForModel(
+        effective.preferredModel,
+        effective.preferredThinkingLevel
+      );
+    }
     return effective;
   }
 
@@ -3440,7 +3741,10 @@
     STORAGE_KEY,
     STATS_KEY,
     CHAT_OVERRIDES_KEY,
+    GITHUB_REPO_URL,
+    ANTI_BOT_KEYWORDS,
     CHAT_OVERRIDE_KEYS,
+    CHAT_STRING_OVERRIDE_KEYS,
     MAX_CHAT_OVERRIDES,
     MODEL_PRESETS,
     THINKING_LEVEL_PRESETS,

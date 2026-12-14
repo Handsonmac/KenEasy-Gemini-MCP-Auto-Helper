@@ -16,7 +16,7 @@
   </p>
 
   <p>
-    <img alt="Version" src="https://img.shields.io/badge/version-v3.2.0-16a34a?logo=googlechrome&logoColor=white">
+    <img alt="Version" src="https://img.shields.io/badge/version-v4.1.0-16a34a?logo=googlechrome&logoColor=white">
     <img alt="Chrome Web Store" src="https://img.shields.io/badge/Chrome_Web_Store-Pending_Review-4285F4?logo=googlechrome&logoColor=white">
     <img alt="Manifest" src="https://img.shields.io/badge/manifest-v3-00aeec">
     <img alt="License" src="https://img.shields.io/badge/license-MIT-27c499">
@@ -24,9 +24,9 @@
 </div>
 
 > [!NOTE]
-> ### ✅ Stable Release (v3.2.0)
-> **KenEasy Gemini MCP Auto Helper v3.2.0** is now officially released!
-> Delivers **responsive narrow-window / split-screen / high-zoom model-switcher protection** (zero false `ERR` stops when narrowed or resized, Gemini 4 upward-chevron `^` & compact pill support), **anti-pollution model locking (`SETTINGS_VERSION = 12` blocking MCP/Tools menu items like `Desktop Commander`, zero random menu popups, HUD pill displaying `Model · Level` e.g. `4 Neon · High` with instant thinking-level enforcement)**, **non-intrusive 4-language top-right page action toasts (`#gmah-toast-stack`)** for every Continue / Allow / Model Lock / Auto-Branch / Safety-Stop event, and a **strict master kill-switch & duplicate-install guard** (disabling immediately cancels all pending flows, prunes conflicting per-chat overrides, and blocks MAIN-world execution), verified by **170/170** passing automated &amp; E2E tests.
+> ### ✅ Stable Release (v4.1.0)
+> **KenEasy Gemini MCP Auto Helper v4.1.0** is now officially released!
+> Delivers **Deep Human-Like Anti-Bot Pacing & Protection** (bell-curve randomized reading/reaction delays before Allow & Continue, mid-wait hover warm-up, organic approach pointer paths & off-center clicks, 20s/60s/5min 3-tier burst throttling, exponential error backoff, and instant `anti_bot` circuit breaker on Google unusual-traffic / reCAPTCHA pages), **Silent Audio Anti-Freeze Keepalive** (18Hz inaudible Web Audio track with `?` transparent explainer, `ctx.onstatechange` & async `opGen` lock so Chrome never freezes background tabs after 5 minutes), **Strict Per-Chat vs Global Default Isolation** (independent per-chat Silent Audio, Model/Thinking Level, and all core toggles with `[This chat]` / `[Global]` toast labels), **One-Click GitHub Repository Buttons** in both HUD & Popup, and a **10-Second 4-Step Quick Guide**, verified by **178/178** passing automated &amp; E2E tests.
 > - Customize your Gemini 4 default model, thinking level, reconnect prompt, or per-group keywords anytime in the HUD or wide dashboard popup, or report Gemini UI updates on [GitHub Issues](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/issues).
 > - Star 🌟 and PR contributions are warmly welcomed!
 
@@ -44,8 +44,8 @@ The extension has been submitted for Chrome Web Store security review. Once appr
 
 Click either link below to **immediately download the `.zip` package with one click**:
 
-- 📦 **[Direct Download: Manual Install Bundle (`KenEasy-Gemini-MCP-Auto-Helper-v3.2.0-manual-install.zip`)](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/download/v3.2.0/KenEasy-Gemini-MCP-Auto-Helper-v3.2.0-manual-install.zip)** (Recommended — extracts to `KenEasy-Gemini-MCP-Auto-Helper/` folder with docs)
-- 🏪 **[Direct Download: Clean Extension Zip (`KenEasy-Gemini-MCP-Auto-Helper-v3.2.0-store.zip`)](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/download/v3.2.0/KenEasy-Gemini-MCP-Auto-Helper-v3.2.0-store.zip)** (Clean root containing `manifest.json`)
+- 📦 **[Direct Download: Manual Install Bundle (`KenEasy-Gemini-MCP-Auto-Helper-v4.1.0-manual-install.zip`)](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/download/v4.1.0/KenEasy-Gemini-MCP-Auto-Helper-v4.1.0-manual-install.zip)** (Recommended — extracts to `KenEasy-Gemini-MCP-Auto-Helper/` folder with docs)
+- 🏪 **[Direct Download: Clean Extension Zip (`KenEasy-Gemini-MCP-Auto-Helper-v4.1.0-store.zip`)](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/download/v4.1.0/KenEasy-Gemini-MCP-Auto-Helper-v4.1.0-store.zip)** (Clean root containing `manifest.json`)
 
 Installation steps:
 1. Click a link above to download the `.zip` file and extract it to a local folder (e.g. `E:\code\KenEasy-Gemini-MCP-Auto-Helper`).
@@ -281,7 +281,7 @@ Yes. Open the **Keyword Detection Manager** card in the right column of the Popu
 
 ## 📝 Changelog
 
-### [v3.2.0](CHANGELOG.md) - 2026-12-13
+### [v4.1.0](CHANGELOG.md) - 2026-12-13
 - **Narrow Window / Split-Screen / High-Zoom Model-Switcher Resilience**: Automatically pauses model checks (`modelDeferredNarrow`) with zero failure count when narrow viewports (`≤960px`), post-`resize` reflows, or responsive CSS hide Gemini's model button (never falsely tripping `ERR` or blocking Auto-Allow/Continue; auto-resumes on widen); recognizes Gemini 4 upward arrows (`^`), compact icon-only/truncated/hidden-span pills, dual desktop+mobile switchers, and narrow bottom sheets while strictly excluding Send/Stop/Mic/Upload/Tools/Sidebar/Avatar controls.
 - **Anti-Pollution Model Guard, Zero Random Menu Popups & HUD `Model · Level` Pill**: Prevents MCP/Tools menu items (`Desktop Commander`, `Google Workspace`, etc.) from ever polluting saved default models (automatic `SETTINGS_VERSION = 12` cleanup), caches verified compact triggers per conversation instead of popping open every 15s, displays both model and thinking level directly on the HUD pill (`4 Neon · High`, `Hydrogen · XHigh`) & status bar, and ensures `Low / Medium / High / XHigh` selections apply immediately even when the page pill omits level text or submenu options include descriptions.
 - **Non-Intrusive Page Action Toasts & HUD Layout Fix**: Adds crisp 4-language dark/light top-right action toasts (`#gmah-toast-stack`) for every Auto-Continue, Auto-Allow, Model Lock, Auto-Branch, Stall Recovery, and Safety-Stop event, and fixes bottom HUD button clipping when breaker notices wrap.

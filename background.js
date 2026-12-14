@@ -222,14 +222,30 @@
       } catch (_) {}
 
       let coords = {};
+      let approachCoords = null;
+      let releaseCoords = null;
       if (typeof target.getBoundingClientRect === 'function') {
         try {
           const r = target.getBoundingClientRect();
           if (r && Number.isFinite(r.width) && Number.isFinite(r.height) && r.width > 0 && r.height > 0) {
-            coords = {
-              clientX: Math.round((Number.isFinite(r.left) ? r.left : 0) + r.width * 0.5),
-              clientY: Math.round((Number.isFinite(r.top) ? r.top : 0) + r.height * 0.5)
-            };
+            const tryNum = Number(attempt) || 1;
+            const bell = tryNum < 2 ? ((Math.random() + Math.random()) / 2 - 0.5) : 0;
+            const bellY = tryNum < 2 ? ((Math.random() + Math.random()) / 2 - 0.5) : 0;
+            const offsetX = bell * 0.44;
+            const offsetY = bellY * 0.44;
+            const cx = Math.round((Number.isFinite(r.left) ? r.left : 0) + r.width * (0.5 + offsetX));
+            const cy = Math.round((Number.isFinite(r.top) ? r.top : 0) + r.height * (0.5 + offsetY));
+            coords = { clientX: cx, clientY: cy };
+            if (tryNum < 2) {
+              approachCoords = {
+                clientX: cx + Math.round((offsetX >= 0 ? -1 : 1) * Math.max(4, Math.min(16, r.width * 0.15))),
+                clientY: cy + Math.round((offsetY >= 0 ? -1 : 1) * Math.max(3, Math.min(10, r.height * 0.18)))
+              };
+              releaseCoords = {
+                clientX: cx + (offsetX >= 0 ? 1 : -1),
+                clientY: cy + (offsetY >= 0 ? 1 : -1)
+              };
+            }
           }
         } catch (_) {}
       }
@@ -245,18 +261,26 @@
       const base = Object.assign({ bubbles: true, cancelable: true, composed: true, button: 0, view: window }, coords);
       const enterOpts = Object.assign({ bubbles: false, cancelable: false, composed: true, buttons: 0, detail: 0, view: window }, coords);
       const hoverOpts = Object.assign({ buttons: 0, detail: 0 }, base);
+      const approachOpts = approachCoords ? Object.assign({}, hoverOpts, approachCoords) : null;
       const downOpts = Object.assign({ buttons: 1, detail: 1 }, base);
-      const upOpts = Object.assign({ buttons: 0, detail: 1 }, base);
+      const upOpts = Object.assign({ buttons: 0, detail: 1 }, base, releaseCoords || {});
 
       try {
         if (typeof window.PointerEvent === 'function') {
           target.dispatchEvent(new window.PointerEvent('pointerenter', Object.assign({ pointerId: 1, isPrimary: true }, enterOpts)));
           target.dispatchEvent(new window.PointerEvent('pointerover', Object.assign({ pointerId: 1, isPrimary: true }, hoverOpts)));
+          if (approachOpts) {
+            target.dispatchEvent(new window.PointerEvent('pointermove', Object.assign({ pointerId: 1, isPrimary: true }, approachOpts)));
+          }
           target.dispatchEvent(new window.PointerEvent('pointermove', Object.assign({ pointerId: 1, isPrimary: true }, hoverOpts)));
         }
         if (typeof window.MouseEvent === 'function') {
           target.dispatchEvent(new window.MouseEvent('mouseenter', enterOpts));
           target.dispatchEvent(new window.MouseEvent('mouseover', hoverOpts));
+          if (approachOpts) {
+            target.dispatchEvent(new window.MouseEvent('mousemove', approachOpts));
+          }
+          target.dispatchEvent(new window.MouseEvent('mousemove', hoverOpts));
         }
         if (typeof window.PointerEvent === 'function') {
           target.dispatchEvent(new window.PointerEvent('pointerdown', Object.assign({ pointerId: 1, isPrimary: true }, downOpts)));
@@ -1918,6 +1942,18 @@
       } else if (msg.type === 'GMAH_OPEN_POPUP') {
         openDetailedSettingsPopup(sender && sender.tab ? sender.tab : null, sendResponse);
         return true;
+      } else if (msg.type === 'GMAH_OPEN_GITHUB') {
+        const repoUrl = (D && D.GITHUB_REPO_URL) || 'https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper';
+        if (api && api.tabs && typeof api.tabs.create === 'function') {
+          try {
+            api.tabs.create({ url: repoUrl }, () => {
+              void (api.runtime && api.runtime.lastError);
+              if (typeof sendResponse === 'function') sendResponse({ ok: true });
+            });
+            return true;
+          } catch (_) {}
+        }
+        if (typeof sendResponse === 'function') sendResponse({ ok: false });
       } else if (msg.type === 'GMAH_TAB_KEEPALIVE' && typeof tabId === 'number') {
         withLoadedSettings(() => {
           applyDiscardProtection(tabId, tabUrl);

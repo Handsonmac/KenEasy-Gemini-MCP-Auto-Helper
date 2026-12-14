@@ -1785,11 +1785,12 @@ function runTests(test) {
       const rootEl = hud.mount();
       assert.ok(rootEl && doc.getElementById('gmah-hud'));
 
-      // Simplified v3.0.0 HUD has 6 core rows (including opt-in Auto-Branch) + prominent "详细设置" button opening top-right popup
+      // Simplified v4.0.0 HUD has 7 core rows (including Silent Audio anti-freeze & opt-in Auto-Branch) + prominent "详细设置" button opening top-right popup
       const rows = rootEl.querySelectorAll('.gmah-row');
-      assert.strictEqual(rows.length, 6, 'Simplified HUD must have 6 core control rows');
-      assert.ok(rows[4].textContent.includes('默认模型'));
-      assert.ok(rows[5].textContent.includes('报错新分支'));
+      assert.strictEqual(rows.length, 7, 'Simplified HUD must have 7 core control rows');
+      assert.ok(rows[4].textContent.includes('静音防休眠'));
+      assert.ok(rows[5].textContent.includes('默认模型'));
+      assert.ok(rows[6].textContent.includes('报错新分支'));
 
       const settingsBtn = rootEl.querySelector('.gmah-action-settings');
       assert.ok(settingsBtn && settingsBtn.textContent.includes('详细设置'));
@@ -1914,7 +1915,7 @@ function runTests(test) {
       // Version badge check
       const betaBadge = rootEl.querySelector('.gmah-badge-beta');
       assert.ok(betaBadge, 'HUD must contain .gmah-badge-beta element');
-      assert.strictEqual(betaBadge.textContent, '3.2.0');
+      assert.strictEqual(betaBadge.textContent, '4.1.0');
 
       // Restored initial position
       assert.strictEqual(rootEl.style.left, '200px');

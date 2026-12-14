@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [4.1.0] - 2026-12-13
+
+### 🛡️ Deep Human-Like Anti-Bot Pacing, Silent Audio Keepalive, Strict Per-Chat Isolation, GitHub Shortcuts & 10-Second Quick Guide (`manifest.json`, `defaults.js`, `content.js`, `background.js`, `hud.js`, `hud.css`, `popup.html`, `popup.js`, `popup.css`, `tests/test_v40_silent_audio_and_onboarding.js`)
+- **Deep Human-Like Anti-Bot Pacing & Instant Unusual-Traffic Breaker (`content.js`, `background.js`, `defaults.js`)**:
+  - **Bell-Curve Randomized Pre-Click Delays & Mid-Wait Hover (`humanPreClickDelay`)**: Eliminates robotic 0ms instant clicks in live browser sessions. Schedules natural bell-curve reaction delays before clicking **Always allow** (`1.1–2.7s`) and reading+reaction delays before **Continue** (`1.8–4.6s` + text-length reading bonus + occasional human pause), dispatches `pointerenter/over/move` hover warm-up mid-wait, and displays live `🛡️ 拟人防风控等待中` status in HUD.
+  - **Organic Pointer Approach & Off-Center Clicks**: Upgraded both `defaultClickElement()` and `background.js`'s `mainWorldClickByToken()` with bell-curve non-center coordinates inside the safe inner box, multi-step `pointermove`/`mousemove` approach trajectories, and subtle release micro-offsets.
+  - **3-Tier Long-Session Burst Throttling & Exponential Error Backoff**: Extended anti-burst pacing to a rolling **20s / 60s / 5-minute** window, added randomized grace/send jitter to missing-chip auto-continue, and added exponential randomized backoff on consecutive transient error retries so rapid loops never trigger rate limits.
+  - **Instant Anti-Bot / Unusual-Traffic / CAPTCHA Circuit Breaker (`anti_bot`)**: Added `detectAntiBotChallenge()` running at the top of `scanOnce()` before any Allow/Continue click—detecting `/sorry` redirects, visible `reCAPTCHA` iframes/containers, and multilingual unusual-traffic notices (including `"我們的系統偵測到您的電腦網路送出的流量有異常情況"` / `"unusual traffic"` / `"異常なトラフィック"`), immediately halting all automation, stopping Silent Audio, and alerting the user.
+- **🔊 Silent Audio Anti-Freeze Keepalive (`content.js`, `hud.js`, `popup.html`, `popup.js`, `defaults.js`)**:
+  - Added opt-in `SilentAudioKeepalive` using an inaudible 18Hz Web Audio sine wave at ultra-low gain (`0.0008`) with smooth fade-in/out so Chromium never freezes background Gemini tabs after 5 minutes; automatically stops on pause, circuit breaker, non-chat page, or page freeze.
+  - Hardened with `ctx.onstatechange` listener, async `resume()` generation lock (`opGen`) to prevent stale Promise callbacks from re-activating after shutdown, and automatic resync on `visibilitychange` / `window.focus`.
+  - Added concise, transparent `?` explainer cards in HUD and Popup explaining why the browser shows a `🔊` tab icon (clean functional explanation without defensive phrasing).
+- **Strict Per-Chat vs Global Default Isolation (`defaults.js`, `content.js`, `hud.js`, `popup.html`, `popup.js`)**:
+  - Added `silentAudioKeepalive` to `CHAT_OVERRIDE_KEYS` and `preferredModel` / `preferredThinkingLevel` to `CHAT_STRING_OVERRIDE_KEYS`; added `chatSilentAudioKeepalive` to Popup's "This Conversation" card and serialized `saveChatOverrides` storage writes via a promise queue with live URL key syncing (`syncConversationKeyFromLocation`).
+  - HUD's Silent Audio pill, Model Picker, and all core toggles now strictly respect the selected `This chat` vs `Global` scope and show `[This chat]` / `[Global]` prefixes on toggle toasts—changing a setting in one conversation never leaks to other tabs.
+- **One-Click GitHub Buttons & 10-Second 4-Step Quick Guide (`hud.js`, `popup.html`, `popup.js`, `background.js`, `defaults.js`)**:
+  - Added one-click **GitHub** buttons in both the HUD header (`GH`) and Popup header (`GitHub`) opening `https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper`.
+  - Streamlined the 4-step Quick Guide into crisp one-sentence steps across all 4 locales (`zh-CN`, `zh-TW`, `en`, `ja`) and updated the Skip spotlight card so users who already enabled Silent Audio see a confirm-and-close button instead of accidentally toggling it off.
+  - Verified **178/178** automated & E2E tests passing across 3 consecutive full runs with 100% 4-locale i18n parity.
+
+---
+
 ## [3.2.0] - 2026-12-13
 
 ### 🚀 Responsive Narrow-Window Model Guard, Anti-Pollution Protection, Page Action Toasts, Thinking-Level Pill & Strict Kill-Switch (`manifest.json`, `defaults.js`, `content.js`, `background.js`, `hud.js`, `hud.css`, `popup.html`, `popup.js`, `tests/test_model_lock.js`, `tests/test_v23_bg_missing_chip_and_presets.js`)

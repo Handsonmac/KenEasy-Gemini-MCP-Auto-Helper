@@ -21,7 +21,7 @@ function runTests(test) {
     const manifestPath = path.join(ROOT, 'manifest.json');
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     assert.strictEqual(manifest.manifest_version, 3);
-    assert.strictEqual(manifest.version, '3.2.0', "manifest.json version must be '3.2.0'");
+    assert.strictEqual(manifest.version, '4.1.0', "manifest.json version must be '4.1.0'");
     assert.ok(manifest.permissions.includes('storage'));
     assert.ok(manifest.permissions.includes('tabs'));
     assert.ok(manifest.permissions.includes('alarms'));
@@ -103,6 +103,12 @@ function runTests(test) {
       'btnToggleNotif',
       'btnTestNotif',
       'language',
+      'btnOpenGuide',
+      'btnOpenGitHub',
+      'popupGuideCard',
+      'silentAudioKeepalive',
+      'btnSilentAudioWhyPopup',
+      'silentAudioWhyCard',
       'btnToggleTheme',
       'btnResetHudPos',
       'customAlwaysAllowKeywords',
@@ -118,6 +124,7 @@ function runTests(test) {
       'chatAutoAllow',
       'chatAutoContinue',
       'chatBackgroundMode',
+      'chatSilentAudioKeepalive',
       'chatStallAlertEnabled',
       'chatStallAutoRecoverEnabled',
       'chatModelLockEnabled',
@@ -152,18 +159,18 @@ function runTests(test) {
     }
   });
 
-  test('version is 3.2.0 official release in manifest, popup, and HUD', () => {
+  test('version is 4.1.0 official release in manifest, popup, and HUD', () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
-    assert.strictEqual(manifest.version, '3.2.0', "manifest.json must have version '3.2.0'");
+    assert.strictEqual(manifest.version, '4.1.0', "manifest.json must have version '4.1.0'");
 
     const popupHtml = fs.readFileSync(path.join(ROOT, 'popup.html'), 'utf8');
-    assert.ok(popupHtml.includes('v3.2.0'), 'popup.html must clearly display v3.2.0 badge');
-    assert.ok(/Stable Release|正式发布版|正式發布版|正式リリース版/i.test(popupHtml), 'popup.html must indicate v3.2.0 official release');
+    assert.ok(popupHtml.includes('v4.1.0'), 'popup.html must clearly display v4.1.0 badge');
+    assert.ok(/Stable Release|正式发布版|正式發布版|正式リリース版/i.test(popupHtml), 'popup.html must indicate v4.1.0 official release');
 
     const defaultsJs = fs.readFileSync(path.join(ROOT, 'defaults.js'), 'utf8');
     const hudJs = fs.readFileSync(path.join(ROOT, 'hud.js'), 'utf8');
-    assert.ok(defaultsJs.includes("betaBadge: '3.2.0'") && hudJs.includes("tr('betaBadge')"), 'HUD must display 3.2.0 badge from defaults');
-    assert.ok(/Stable Release \(3\.2\.0\)|正式发布版 \(3\.2\.0\)/i.test(defaultsJs), 'defaults.js must indicate 3.2.0 official release');
+    assert.ok(defaultsJs.includes("betaBadge: '4.1.0'") && hudJs.includes("tr('betaBadge')"), 'HUD must display 4.1.0 badge from defaults');
+    assert.ok(/Stable Release \(4\.1\.0\)|正式发布版 \(4\.1\.0\)/i.test(defaultsJs), 'defaults.js must indicate 4.1.0 official release');
   });
 
   test('all asset images referenced in README.md and README.zh-CN.md exist in assets/ and have valid non-empty sizes', () => {

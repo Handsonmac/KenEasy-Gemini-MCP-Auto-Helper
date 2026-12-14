@@ -1495,31 +1495,89 @@
     return el;
   }
 
-  function defaultClickElement(el, win, attempt, randomFn) {
+  function computeBellOffset(randomFn, span) {
+    if (typeof randomFn !== 'function') return 0;
+    const sample = () => {
+      const n = Number(randomFn());
+      return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.5;
+    };
+    const bell = (sample() + sample()) / 2;
+    return (bell - 0.5) * (span || 0.44);
+  }
+
+  function dispatchHumanHover(el, win, randomFn) {
+    if (!el) return;
     const w = win || (typeof window !== 'undefined' ? window : null);
-    const tryNum = attempt || 1;
-    const target = resolveClickTarget(el, tryNum);
+    const target = resolveClickTarget(el, 1);
     let coords = {};
     if (typeof target.getBoundingClientRect === 'function') {
       try {
         const rect = target.getBoundingClientRect();
         if (rect && Number.isFinite(rect.width) && Number.isFinite(rect.height) && rect.width > 0 && rect.height > 0) {
-          // On initial click with human pacing randomFn, add slight natural variation within inner safe box (±22%);
-          // on retry attempts (attempt >= 2), aim dead-center for maximum hit reliability.
-          let offsetX = 0;
-          let offsetY = 0;
-          if (tryNum < 2 && typeof randomFn === 'function') {
-            const r1 = Math.max(0, Math.min(1, Number(randomFn()) || 0));
-            const r2 = Math.max(0, Math.min(1, Number(randomFn()) || 0));
-            offsetX = (r1 - 0.5) * 0.44;
-            offsetY = (r2 - 0.5) * 0.44;
-          }
+          const offsetX = computeBellOffset(randomFn, 0.44);
+          const offsetY = computeBellOffset(randomFn, 0.44);
           const left = Number.isFinite(rect.left) ? rect.left : 0;
           const top = Number.isFinite(rect.top) ? rect.top : 0;
           coords = {
             clientX: Math.round(left + rect.width * (0.5 + offsetX)),
             clientY: Math.round(top + rect.height * (0.5 + offsetY))
           };
+        }
+      } catch (_) {}
+    }
+    const baseOpts = Object.assign(
+      { bubbles: true, cancelable: true, composed: true, button: 0, buttons: 0, detail: 0 },
+      w && typeof w.addEventListener === 'function' ? { view: w } : {},
+      coords
+    );
+    const enterOpts = Object.assign({ bubbles: false, cancelable: false }, baseOpts);
+    try {
+      if (w && typeof w.PointerEvent === 'function') {
+        target.dispatchEvent(new w.PointerEvent('pointerenter', Object.assign({ pointerId: 1, isPrimary: true }, enterOpts)));
+        target.dispatchEvent(new w.PointerEvent('pointerover', Object.assign({ pointerId: 1, isPrimary: true }, baseOpts)));
+        target.dispatchEvent(new w.PointerEvent('pointermove', Object.assign({ pointerId: 1, isPrimary: true }, baseOpts)));
+      }
+      if (w && typeof w.MouseEvent === 'function') {
+        target.dispatchEvent(new w.MouseEvent('mouseenter', enterOpts));
+        target.dispatchEvent(new w.MouseEvent('mouseover', baseOpts));
+        target.dispatchEvent(new w.MouseEvent('mousemove', baseOpts));
+      }
+    } catch (_) {}
+  }
+
+  function defaultClickElement(el, win, attempt, randomFn) {
+    const w = win || (typeof window !== 'undefined' ? window : null);
+    const tryNum = attempt || 1;
+    const target = resolveClickTarget(el, tryNum);
+    let coords = {};
+    let approachCoords = null;
+    let releaseCoords = null;
+    if (typeof target.getBoundingClientRect === 'function') {
+      try {
+        const rect = target.getBoundingClientRect();
+        if (rect && Number.isFinite(rect.width) && Number.isFinite(rect.height) && rect.width > 0 && rect.height > 0) {
+          // On initial click with human pacing randomFn, use bell-curve variation within inner safe box (±22%);
+          // on retry attempts (attempt >= 2), aim dead-center for maximum hit reliability.
+          let offsetX = 0;
+          let offsetY = 0;
+          if (tryNum < 2 && typeof randomFn === 'function') {
+            offsetX = computeBellOffset(randomFn, 0.44);
+            offsetY = computeBellOffset(randomFn, 0.44);
+          }
+          const left = Number.isFinite(rect.left) ? rect.left : 0;
+          const top = Number.isFinite(rect.top) ? rect.top : 0;
+          const cx = Math.round(left + rect.width * (0.5 + offsetX));
+          const cy = Math.round(top + rect.height * (0.5 + offsetY));
+          coords = { clientX: cx, clientY: cy };
+          if (tryNum < 2 && typeof randomFn === 'function') {
+            const dx = Math.round((offsetX >= 0 ? -1 : 1) * Math.max(4, Math.min(18, rect.width * 0.16)));
+            const dy = Math.round((offsetY >= 0 ? -1 : 1) * Math.max(3, Math.min(12, rect.height * 0.2)));
+            approachCoords = { clientX: cx + dx, clientY: cy + dy };
+            releaseCoords = {
+              clientX: cx + (offsetX >= 0 ? 1 : -1),
+              clientY: cy + (offsetY >= 0 ? 1 : -1)
+            };
+          }
         }
       } catch (_) {}
     }
@@ -1535,8 +1593,9 @@
       coords
     );
     const hoverOpts = Object.assign({ buttons: 0, detail: 0 }, baseOpts);
+    const approachOpts = approachCoords ? Object.assign({}, hoverOpts, approachCoords) : null;
     const downOpts = Object.assign({ buttons: 1, detail: 1 }, baseOpts);
-    const upOpts = Object.assign({ buttons: 0, detail: 1 }, baseOpts);
+    const upOpts = Object.assign({ buttons: 0, detail: 1 }, baseOpts, releaseCoords || {});
 
     // Safe non-scrolling focus on retry attempts helps background Angular/MWC components register interaction
     if (tryNum >= 2 && typeof target.focus === 'function') {
@@ -1553,11 +1612,18 @@
       if (w && typeof w.PointerEvent === 'function') {
         target.dispatchEvent(new w.PointerEvent('pointerenter', Object.assign({ pointerId: 1, isPrimary: true }, enterOpts)));
         target.dispatchEvent(new w.PointerEvent('pointerover', Object.assign({ pointerId: 1, isPrimary: true }, hoverOpts)));
+        if (approachOpts) {
+          target.dispatchEvent(new w.PointerEvent('pointermove', Object.assign({ pointerId: 1, isPrimary: true }, approachOpts)));
+        }
         target.dispatchEvent(new w.PointerEvent('pointermove', Object.assign({ pointerId: 1, isPrimary: true }, hoverOpts)));
       }
       if (w && typeof w.MouseEvent === 'function') {
         target.dispatchEvent(new w.MouseEvent('mouseenter', enterOpts));
         target.dispatchEvent(new w.MouseEvent('mouseover', hoverOpts));
+        if (approachOpts) {
+          target.dispatchEvent(new w.MouseEvent('mousemove', approachOpts));
+        }
+        target.dispatchEvent(new w.MouseEvent('mousemove', hoverOpts));
       }
       if (w && typeof w.PointerEvent === 'function') {
         target.dispatchEvent(new w.PointerEvent('pointerdown', Object.assign({ pointerId: 1, isPrimary: true }, downOpts)));
@@ -4638,6 +4704,209 @@
     return null;
   }
 
+  /**
+   * Silent Audio Keepalive (Web Audio sub-audible anti-freeze stream).
+   * Leverages Chromium's active-audio exemption so background/occluded/minimized Gemini tabs
+   * are never frozen or pushed into 5-minute deep timer throttling.
+   * Uses an inaudible 18Hz sine wave at ultra-low gain (~0.0008, ~-62 dBFS) with smooth 50ms
+   * fade-in/fade-out ramps so there is zero audible sound, zero clicks/pops, and zero interference
+   * with user music or videos. Automatically stops immediately when disabled, tripped, or closed.
+   */
+  class SilentAudioKeepalive {
+    constructor(win, onStateChange) {
+      this.win = win || (typeof window !== 'undefined' ? window : null);
+      this.onStateChange = typeof onStateChange === 'function' ? onStateChange : null;
+      this.ctx = null;
+      this.osc = null;
+      this.gainNode = null;
+      this.wanted = false;
+      this.opGen = 0;
+      this.state = 'off'; // 'off' | 'active' | 'waiting_gesture' | 'unsupported'
+    }
+
+    getAudioContextCtor() {
+      const w = this.win;
+      if (!w) return null;
+      return w.AudioContext || w.webkitAudioContext || null;
+    }
+
+    setState(next) {
+      if (this.state === next) return;
+      this.state = next;
+      if (this.onStateChange) {
+        try {
+          this.onStateChange(next);
+        } catch (_) {}
+      }
+    }
+
+    sync(shouldRun) {
+      this.wanted = Boolean(shouldRun);
+      if (this.wanted) {
+        return this.activate();
+      }
+      return this.deactivate();
+    }
+
+    activate() {
+      this.wanted = true;
+      this.opGen += 1;
+      const myGen = this.opGen;
+      const AudioCtx = this.getAudioContextCtor();
+      if (typeof AudioCtx !== 'function') {
+        this.setState('unsupported');
+        return this.state;
+      }
+
+      try {
+        if (!this.ctx || this.ctx.state === 'closed') {
+          this.ctx = new AudioCtx();
+          this.osc = null;
+          this.gainNode = null;
+          const boundCtx = this.ctx;
+          try {
+            boundCtx.onstatechange = () => {
+              if (this.ctx !== boundCtx || !this.wanted) return;
+              if (boundCtx.state === 'running') {
+                this.setState('active');
+              } else if (boundCtx.state === 'suspended' || boundCtx.state === 'interrupted') {
+                this.setState('waiting_gesture');
+              } else if (boundCtx.state === 'closed') {
+                this.osc = null;
+                this.gainNode = null;
+                this.ctx = null;
+                if (this.wanted) {
+                  this.setState('waiting_gesture');
+                }
+              }
+            };
+          } catch (_) {}
+        }
+        if (!this.osc || !this.gainNode) {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          if (osc.frequency && typeof osc.frequency.setValueAtTime === 'function') {
+            osc.frequency.setValueAtTime(18, this.ctx.currentTime || 0);
+          } else if (osc.frequency) {
+            osc.frequency.value = 18;
+          }
+          const t0 = Number(this.ctx.currentTime) || 0;
+          if (gain.gain && typeof gain.gain.setValueAtTime === 'function') {
+            gain.gain.setValueAtTime(0.00001, t0);
+            if (typeof gain.gain.linearRampToValueAtTime === 'function') {
+              gain.gain.linearRampToValueAtTime(0.0008, t0 + 0.05);
+            } else {
+              gain.gain.setValueAtTime(0.0008, t0 + 0.05);
+            }
+          } else if (gain.gain) {
+            gain.gain.value = 0.0008;
+          }
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          this.osc = osc;
+          this.gainNode = gain;
+        }
+
+        if (this.ctx.state === 'running') {
+          this.setState('active');
+          return this.state;
+        }
+
+        if (typeof this.ctx.resume === 'function') {
+          const ctxRef = this.ctx;
+          const resumeRes = ctxRef.resume();
+          if (ctxRef.state === 'running') {
+            this.setState('active');
+            return this.state;
+          }
+          this.setState('waiting_gesture');
+          if (resumeRes && typeof resumeRes.then === 'function') {
+            resumeRes.then(
+              () => {
+                if (myGen !== this.opGen || !this.wanted || this.ctx !== ctxRef) return;
+                if (ctxRef.state === 'running') {
+                  this.setState('active');
+                }
+              },
+              () => {
+                if (myGen !== this.opGen || !this.wanted || this.ctx !== ctxRef) return;
+                this.setState('waiting_gesture');
+              }
+            );
+          }
+          return this.state;
+        }
+
+        this.setState('active');
+        return this.state;
+      } catch (_) {
+        this.cleanupNodes();
+        this.setState('unsupported');
+        return this.state;
+      }
+    }
+
+    onUserGesture() {
+      if (!this.wanted) return this.state;
+      if (this.state === 'active' && this.ctx && this.ctx.state === 'running') {
+        return this.state;
+      }
+      return this.activate();
+    }
+
+    cleanupNodes() {
+      if (this.gainNode && this.ctx) {
+        try {
+          const t0 = Number(this.ctx.currentTime) || 0;
+          if (this.gainNode.gain && typeof this.gainNode.gain.setValueAtTime === 'function') {
+            this.gainNode.gain.setValueAtTime(0, t0);
+          } else if (this.gainNode.gain) {
+            this.gainNode.gain.value = 0;
+          }
+        } catch (_) {}
+      }
+      if (this.osc) {
+        try { this.osc.stop(); } catch (_) {}
+        try { this.osc.disconnect(); } catch (_) {}
+        this.osc = null;
+      }
+      if (this.gainNode) {
+        try { this.gainNode.disconnect(); } catch (_) {}
+        this.gainNode = null;
+      }
+      if (this.ctx) {
+        const ctxRef = this.ctx;
+        this.ctx = null;
+        try {
+          ctxRef.onstatechange = null;
+        } catch (_) {}
+        try {
+          if (typeof ctxRef.close === 'function') {
+            const p = ctxRef.close();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } else if (typeof ctxRef.suspend === 'function') {
+            const p = ctxRef.suspend();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          }
+        } catch (_) {}
+      }
+    }
+
+    deactivate() {
+      this.wanted = false;
+      this.opGen += 1;
+      this.cleanupNodes();
+      this.setState('off');
+      return this.state;
+    }
+
+    destroy() {
+      return this.deactivate();
+    }
+  }
+
   class GmahEngine {
     constructor(options) {
       const opts = options || {};
@@ -4703,7 +4972,10 @@
       this.lastContinueClickAt = 0;
       this.nextAllowCooldownMs = 0;
       this.nextContinueCooldownMs = 0;
+      this.nextErrorRecoverCooldownMs = 0;
       this.recentActionTimestamps = [];
+      this.humanPreClickDelay = Boolean(opts.humanPreClickDelay);
+      this.pendingHumanAction = null; // { kind, el, readyAt, hoverAt, hovered, createdAt }
       this.lastMutationAt = 0;
       this.statusKey = 'hudStatusMonitoring';
       this.statusVars = null;
@@ -4747,6 +5019,17 @@
       this.manualStopAt = 0;
       this.manualStopTurnFp = null;
       this.manualStopUserQueryCount = 0;
+
+      // Silent Audio Keepalive (optional anti-freeze Web Audio stream)
+      this.silentAudioState = 'off';
+      this.silentAudio = new SilentAudioKeepalive(this.win, (nextState) => {
+        const prevState = this.silentAudioState;
+        this.silentAudioState = nextState;
+        if (nextState === 'active' && prevState === 'waiting_gesture') {
+          this.addLog(this.tr('logSilentAudioOn'));
+        }
+        this.emitState();
+      });
 
       this.circuitBreaker = {
         tripped: false,
@@ -5064,6 +5347,7 @@
         consecutiveErrorCount: this.consecutiveErrorCount,
         errorBranchCount: this.errorBranchCount,
         errorRecoverActive: Boolean(this.errorContinueFlow || this.errorBranchFlow),
+        silentAudioState: this.silentAudioState || 'off',
         lastStatusText: this.lastStatusText,
         circuitBreaker: Object.assign({}, this.circuitBreaker),
         logs: this.logs.slice()
@@ -5171,15 +5455,49 @@
       } catch (_) {}
     }
 
+    syncSilentAudioKeepalive() {
+      if (!this.silentAudio) return 'off';
+      const shouldRun = Boolean(
+        this.settings &&
+          this.settings.enabled &&
+          this.settings.backgroundMode &&
+          this.settings.silentAudioKeepalive &&
+          !this.isNonChatPage &&
+          !(this.circuitBreaker && this.circuitBreaker.tripped)
+      );
+      return this.silentAudio.sync(shouldRun);
+    }
+
+    notifyUserGestureForAudio() {
+      if (!this.silentAudio) return 'off';
+      const shouldRun = Boolean(
+        this.settings &&
+          this.settings.enabled &&
+          this.settings.backgroundMode &&
+          this.settings.silentAudioKeepalive &&
+          !this.isNonChatPage &&
+          !(this.circuitBreaker && this.circuitBreaker.tripped)
+      );
+      if (!shouldRun) return this.silentAudio.deactivate();
+      return this.silentAudio.onUserGesture();
+    }
+
+    stopSilentAudioKeepalive() {
+      if (!this.silentAudio) return 'off';
+      return this.silentAudio.deactivate();
+    }
+
     applyEffectiveSettingsSideEffects(prevStallAlert) {
       this.refreshLocalizedTexts();
       this.syncDisabledDomFlag();
+      this.syncSilentAudioKeepalive();
       if (!this.settings.enabled) {
         this.resetStallMonitor(true);
         this.stallRecovery = null;
         this.stallRecoveryBlockedFp = null;
         this.missingChipContinue = null;
         this.pendingPromptSendVerify = null;
+        this.pendingHumanAction = null;
         this.errorContinueFlow = null;
         this.errorBranchFlow = null;
         this.clickAttempts.clear();
@@ -5190,6 +5508,9 @@
         if (!this.settings.autoContinue) {
           this.missingChipContinue = null;
           this.errorContinueFlow = null;
+          if (this.pendingHumanAction && this.pendingHumanAction.kind === 'continue') {
+            this.pendingHumanAction = null;
+          }
           if (this.pendingPromptSendVerify && this.pendingPromptSendVerify.source === 'missing_chip') {
             this.pendingPromptSendVerify = null;
           }
@@ -5200,6 +5521,9 @@
           }
         }
         if (!this.settings.autoAllow) {
+          if (this.pendingHumanAction && this.pendingHumanAction.kind === 'allow') {
+            this.pendingHumanAction = null;
+          }
           for (const [el, entry] of Array.from(this.clickAttempts.entries())) {
             if (entry && entry.kind === 'allow') {
               this.clickAttempts.delete(el);
@@ -5300,13 +5624,26 @@
       }
     }
 
+    syncConversationKeyFromLocation() {
+      const currentHref = this.win && this.win.location ? this.win.location.href : '';
+      if (currentHref && currentHref !== this.lastUrl) {
+        this.onConversationChange(currentHref);
+        return true;
+      }
+      return false;
+    }
+
     updateChatOverride(partial, persist) {
+      this.syncConversationKeyFromLocation();
       if (!this.conversationKey || !partial || typeof partial !== 'object') {
         return this.updateSettings(partial, persist);
       }
       const prevStallAlert = this.settings ? this.settings.stallAlertEnabled : true;
+      const prevPrefModel = this.settings ? this.settings.preferredModel : '';
+      const prevPrefLevel = this.settings ? this.settings.preferredThinkingLevel : '';
       const current = Object.assign({}, this.getCurrentChatOverride());
       const allowedKeys = Array.isArray(D.CHAT_OVERRIDE_KEYS) ? D.CHAT_OVERRIDE_KEYS : [];
+      const stringKeys = Array.isArray(D.CHAT_STRING_OVERRIDE_KEYS) ? D.CHAT_STRING_OVERRIDE_KEYS : [];
       let changed = false;
 
       for (const key of allowedKeys) {
@@ -5325,6 +5662,37 @@
             }
           } else if (current[key] !== val) {
             current[key] = val;
+            changed = true;
+          }
+        }
+      }
+
+      for (const key of stringKeys) {
+        if (!Object.prototype.hasOwnProperty.call(partial, key)) continue;
+        const val = partial[key];
+        if (val === null || val === undefined) {
+          if (Object.prototype.hasOwnProperty.call(current, key)) {
+            delete current[key];
+            changed = true;
+          }
+        } else if (typeof val === 'string') {
+          const clean =
+            typeof D.sanitizeModelName === 'function'
+              ? D.sanitizeModelName(val, '')
+              : val.trim();
+          const globalVal = typeof this.globalSettings[key] === 'string' ? this.globalSettings[key] : '';
+          if (clean === globalVal) {
+            if (Object.prototype.hasOwnProperty.call(current, key)) {
+              delete current[key];
+              changed = true;
+            }
+          } else if (key === 'preferredModel' && !clean) {
+            if (Object.prototype.hasOwnProperty.call(current, key)) {
+              delete current[key];
+              changed = true;
+            }
+          } else if (current[key] !== clean) {
+            current[key] = clean;
             changed = true;
           }
         }
@@ -5350,6 +5718,14 @@
       }
 
       this.recomputeEffectiveSettings();
+      if (
+        this.settings.preferredModel !== prevPrefModel ||
+        this.settings.preferredThinkingLevel !== prevPrefLevel
+      ) {
+        this.lastModelVerifiedAt = 0;
+        this.lastThinkingLevelVerifiedAt = 0;
+        this.thinkingLevelCooldownUntil = 0;
+      }
       this.applyEffectiveSettingsSideEffects(prevStallAlert);
 
       if (current.emergencyStopped === true) {
@@ -5373,6 +5749,7 @@
     }
 
     clearChatOverride(persist) {
+      this.syncConversationKeyFromLocation();
       if (!this.conversationKey) return false;
       const prevStallAlert = this.settings ? this.settings.stallAlertEnabled : true;
       const hadOverride = this.hasChatOverride();
@@ -5487,6 +5864,10 @@
       return 0.5;
     }
 
+    nextBellRandom() {
+      return (this.nextRandom() + this.nextRandom() + this.nextRandom()) / 3;
+    }
+
     pickRandomDelay(minMs, maxMs) {
       const lo = Math.max(0, Math.round(Number(minMs) || 0));
       const hi = Math.max(lo, Math.round(Number(maxMs) || lo));
@@ -5494,9 +5875,20 @@
       return lo + Math.round(this.nextRandom() * (hi - lo));
     }
 
+    pickHumanDelay(minMs, maxMs, extraPauseChance) {
+      const lo = Math.max(0, Math.round(Number(minMs) || 0));
+      const hi = Math.max(lo, Math.round(Number(maxMs) || lo));
+      let delay = hi === lo ? lo : lo + Math.round(this.nextBellRandom() * (hi - lo));
+      const chance = typeof extraPauseChance === 'number' ? extraPauseChance : 0.15;
+      if (chance > 0 && this.nextRandom() < chance) {
+        delay += this.pickRandomDelay(400, 1400);
+      }
+      return delay;
+    }
+
     recordAutomatedAction(now) {
       this.recentActionTimestamps.push(now);
-      const cutoff = now - 60000;
+      const cutoff = now - 300000; // Track rolling 5-minute activity window for anti-bot pacing
       while (this.recentActionTimestamps.length > 0 && this.recentActionTimestamps[0] < cutoff) {
         this.recentActionTimestamps.shift();
       }
@@ -5504,22 +5896,32 @@
 
     getBurstExtraDelayMs(now) {
       if (!this.settings.humanPacingEnabled) return 0;
+      const cutoff300 = now - 300000;
       const cutoff60 = now - 60000;
       const cutoff20 = now - 20000;
-      while (this.recentActionTimestamps.length > 0 && this.recentActionTimestamps[0] < cutoff60) {
+      while (this.recentActionTimestamps.length > 0 && this.recentActionTimestamps[0] < cutoff300) {
         this.recentActionTimestamps.shift();
       }
-      const in60s = this.recentActionTimestamps.length;
+      const in300s = this.recentActionTimestamps.length;
+      let in60s = 0;
       let in20s = 0;
-      for (let i = in60s - 1; i >= 0; i--) {
-        if (this.recentActionTimestamps[i] >= cutoff20) in20s += 1;
+      for (let i = in300s - 1; i >= 0; i--) {
+        const ts = this.recentActionTimestamps[i];
+        if (ts >= cutoff60) in60s += 1;
         else break;
+        if (ts >= cutoff20) in20s += 1;
       }
-      if (in60s >= 8) {
-        return this.pickRandomDelay(3000, 5500);
+      if (in300s >= 16) {
+        return this.pickHumanDelay(7000, 14000, 0.2);
+      }
+      if (in60s >= 6) {
+        return this.pickHumanDelay(4000, 8200, 0.2);
       }
       if (in20s >= 4) {
-        return this.pickRandomDelay(1800, 3600);
+        return this.pickHumanDelay(2200, 4400, 0.15);
+      }
+      if (this.humanPreClickDelay && in20s >= 3) {
+        return this.pickHumanDelay(1200, 2600, 0.1);
       }
       return 0;
     }
@@ -5527,26 +5929,102 @@
     computeEffectiveAllowCooldownMs(now) {
       const base = this.settings.allowCooldownMs;
       if (!this.settings.humanPacingEnabled) return base;
-      const jitter = Math.round(this.nextRandom() * Math.min(250, base * 0.35));
+      const jitter = Math.round(this.nextBellRandom() * Math.min(350, base * 0.45));
       return base + jitter + this.getBurstExtraDelayMs(now);
     }
 
     computeEffectiveContinueCooldownMs(now) {
       const base = this.settings.continueCooldownMs;
       if (!this.settings.humanPacingEnabled) return base;
+      if (this.humanPreClickDelay) {
+        const in60s = this.recentActionTimestamps.filter((ts) => ts >= now - 60000).length;
+        const maxJitter = in60s >= 2 ? Math.min(2600, Math.max(900, base * 0.55)) : Math.min(1200, base * 0.3);
+        const jitter = Math.round(this.nextBellRandom() * maxJitter);
+        return base + jitter + this.getBurstExtraDelayMs(now);
+      }
       const in20s = this.recentActionTimestamps.filter((ts) => ts >= now - 20000).length;
       const maxJitter = in20s >= 2 ? Math.min(900, base * 0.25) : Math.min(180, base * 0.05);
       const jitter = Math.round(this.nextRandom() * maxJitter);
       return base + jitter + this.getBurstExtraDelayMs(now);
     }
 
+    computeEffectiveErrorRecoverCooldownMs(now) {
+      const base = Math.max(1000, Number(this.settings.errorRecoverCooldownMs) || 3500);
+      if (!this.settings.humanPacingEnabled || !this.humanPreClickDelay) return base;
+      const factor = Math.min(4, 1 + 0.6 * Math.max(0, this.consecutiveErrorCount - 1));
+      return Math.round(base * factor) + this.pickHumanDelay(800, 2600, 0.2) + this.getBurstExtraDelayMs(now);
+    }
+
+    stepHumanPreClickDelay(kind, el, now, latestText) {
+      if (!this.humanPreClickDelay || !this.settings.humanPacingEnabled || !el) {
+        return null;
+      }
+      const p = this.pendingHumanAction;
+      if (p && p.kind === kind && p.el === el) {
+        if (now >= p.readyAt) {
+          this.pendingHumanAction = null;
+          return null; // Ready to click now!
+        }
+        if (!p.hovered && now >= p.hoverAt) {
+          p.hovered = true;
+          dispatchHumanHover(el, this.win, this.randomFn);
+        }
+        const rem = Math.max(150, Math.min(30000, Math.round(p.readyAt - now)));
+        if (kind === 'continue') {
+          this.setStatus('hudStatusHumanPacingWait', { secs: (rem / 1000).toFixed(1) });
+        }
+        this.emitState();
+        return {
+          action: 'wait',
+          reason: 'human_pacing',
+          kind,
+          retryInMs: Math.min(rem, !p.hovered ? Math.max(150, Math.round(p.hoverAt - now)) : rem)
+        };
+      }
+
+      // First sight of this candidate button: schedule natural human reaction + reading delay
+      let delayMs;
+      if (kind === 'allow') {
+        delayMs = this.pickHumanDelay(1100, 2700, 0.18) + this.getBurstExtraDelayMs(now);
+      } else {
+        const textLen = typeof latestText === 'string' ? latestText.length : 0;
+        const readingBonus = Math.min(2200, Math.round(textLen * 1.4));
+        delayMs = this.pickHumanDelay(1800, 4600, 0.2) + readingBonus + this.getBurstExtraDelayMs(now);
+      }
+      const hoverOffset = Math.round(delayMs * (0.45 + this.nextRandom() * 0.25));
+      this.pendingHumanAction = {
+        kind,
+        el,
+        createdAt: now,
+        hoverAt: now + Math.max(250, hoverOffset),
+        readyAt: now + delayMs,
+        hovered: false
+      };
+      if (kind === 'continue') {
+        this.setStatus('hudStatusHumanPacingWait', { secs: (delayMs / 1000).toFixed(1) });
+      }
+      this.emitState();
+      return {
+        action: 'wait',
+        reason: 'human_pacing',
+        kind,
+        retryInMs: Math.max(180, Math.min(15000, hoverOffset))
+      };
+    }
+
     computeRecoveryStopSettleMs(isManual) {
       if (!this.settings.humanPacingEnabled) return STALL_STOP_SETTLE_MS;
+      if (this.humanPreClickDelay) {
+        return isManual ? this.pickHumanDelay(1500, 2400, 0) : this.pickHumanDelay(2200, 3800, 0.15);
+      }
       return isManual ? this.pickRandomDelay(1500, 2400) : this.pickRandomDelay(2000, 3400);
     }
 
     computeRecoverySendSettleMs(isManual) {
       if (!this.settings.humanPacingEnabled) return STALL_SEND_SETTLE_MS;
+      if (this.humanPreClickDelay) {
+        return isManual ? this.pickHumanDelay(900, 1700, 0) : this.pickHumanDelay(1200, 2500, 0.15);
+      }
       return isManual ? this.pickRandomDelay(900, 1700) : this.pickRandomDelay(1100, 2200);
     }
 
@@ -5566,6 +6044,7 @@
       this.statusKey = null;
       this.statusVars = null;
       this.lastStatusText = this.tr('hudStatusBreaker', { reason: resolvedReason });
+      this.stopSilentAudioKeepalive();
       this.addLog(`🛑 熔断触发: ${resolvedReason}`);
       this.emitToast(
         this.tr('hudToastBreakerTitle'),
@@ -5655,6 +6134,7 @@
       this.manualStopTurnFp = null;
       this.manualStopUserQueryCount = 0;
       this.pendingPromptSendVerify = null;
+      this.syncSilentAudioKeepalive();
       this.setStatus('hudStatusMonitoring');
       this.addLog(logMsg || '✅ 已解除熔断并重置本次任务计数');
       if (this.onBreakerClear) {
@@ -5788,9 +6268,11 @@
       this.initialStaleTurnFp = null;
       this.missingChipContinue = null;
       this.pendingPromptSendVerify = null;
+      this.pendingHumanAction = null;
       this.consecutiveErrorCount = 0;
       this.errorBranchCount = 0;
       this.lastErrorRecoverAt = 0;
+      this.nextErrorRecoverCooldownMs = 0;
       this.lastErrorTurnFp = null;
       this.errorContinueFlow = null;
       this.errorBranchFlow = null;
@@ -8445,6 +8927,77 @@
       };
     }
 
+    detectAntiBotChallenge(turns, searchRoots) {
+      if (!this.doc) return null;
+      const href = this.win && this.win.location ? String(this.win.location.href || '') : String(this.lastUrl || '');
+      if (/google\.[^/]+\/sorry(?:\/|$|\?)|\/recaptcha\/api/i.test(href)) {
+        return 'google_sorry_page';
+      }
+      const antiBotKws =
+        (D && Array.isArray(D.ANTI_BOT_KEYWORDS) && D.ANTI_BOT_KEYWORDS) || [
+          '流量有異常情況',
+          '異常流量',
+          'unusual traffic',
+          'automated queries',
+          'not a robot',
+          'verify you are human'
+        ];
+      const roots = Array.isArray(searchRoots)
+        ? searchRoots
+        : collectSearchRoots(this.doc.body || this.doc, []);
+
+      // 1. Visible reCAPTCHA / Google sorry iframes or containers
+      const captchaNodes = queryAllFromRoots(
+        roots,
+        'iframe, #recaptcha, .g-recaptcha, .rc-anchor, [data-sitekey]',
+        []
+      );
+      for (const node of captchaNodes) {
+        if (!node || isIgnoredAncestor(node)) continue;
+        const tag = (node.tagName || '').toUpperCase();
+        if (tag === 'IFRAME') {
+          const src = String((node.getAttribute && node.getAttribute('src')) || '');
+          const title = String((node.getAttribute && node.getAttribute('title')) || '');
+          if (!/recaptcha|google\.[^/]+\/sorry|captcha|turnstile/i.test(`${src} ${title}`)) {
+            continue;
+          }
+        }
+        if (isElementVisible(node, this.win, this.doc, { relaxHiddenLayout: true })) {
+          return 'reCAPTCHA';
+        }
+      }
+
+      // 2. Visible alert / modal / dialog banners carrying unusual-traffic warnings
+      const bannerNodes = queryAllFromRoots(
+        roots,
+        `${ALERT_COMBINED_SELECTOR}, ${CANCEL_GENERATION_DIALOG_COMBINED}`,
+        []
+      );
+      for (const node of bannerNodes) {
+        if (!node || isIgnoredAncestor(node)) continue;
+        if (!isElementVisible(node, this.win, this.doc, { relaxHiddenLayout: true })) continue;
+        const txt = (node.innerText || node.textContent || '').trim();
+        if (!txt || txt.length > 800) continue;
+        const hit = D.containsKeyword(txt, antiBotKws);
+        if (hit) return hit;
+      }
+
+      // 3. Short assistant response or standalone Google interstitial page text (excludes code blocks & HUD)
+      const latestText = getLatestResponseText(turns);
+      if (latestText && latestText.length <= 420) {
+        const hit = D.containsKeyword(latestText, antiBotKws);
+        if (hit) return hit;
+      }
+      if ((!Array.isArray(turns) || turns.length === 0) && this.doc.body) {
+        const bodyTxt = (this.doc.body.innerText || this.doc.body.textContent || '').trim();
+        if (bodyTxt && bodyTxt.length <= 2400) {
+          const hit = D.containsKeyword(bodyTxt, antiBotKws);
+          if (hit) return hit;
+        }
+      }
+      return null;
+    }
+
     detectQuotaOrError(turns, searchRoots) {
       if (!this.settings.stopOnQuotaOrError) return null;
 
@@ -8778,8 +9331,11 @@
         return null;
       }
 
-      // Cooldown between error recovery attempts
-      const cooldownMs = Math.max(1000, Number(this.settings.errorRecoverCooldownMs) || 3500);
+      // Cooldown between error recovery attempts (exponential human backoff when humanPacingEnabled is ON)
+      const baseErrorCooldownMs = Math.max(1000, Number(this.settings.errorRecoverCooldownMs) || 3500);
+      const cooldownMs = this.settings.humanPacingEnabled
+        ? Math.max(baseErrorCooldownMs, this.nextErrorRecoverCooldownMs || baseErrorCooldownMs)
+        : baseErrorCooldownMs;
       if (this.lastErrorRecoverAt > 0 && now - this.lastErrorRecoverAt < cooldownMs) {
         const rem = Math.max(200, cooldownMs - (now - this.lastErrorRecoverAt));
         this.emitState();
@@ -8793,6 +9349,7 @@
 
       this.consecutiveErrorCount += 1;
       this.lastErrorRecoverAt = now;
+      this.nextErrorRecoverCooldownMs = this.computeEffectiveErrorRecoverCooldownMs(now);
       this.lastErrorTurnFp = curFp || '__error__';
 
       // 4. Exceeded threshold (default strictly > 10 consecutive error retries!)
@@ -9302,7 +9859,10 @@
           this.missingChipContinue = null;
           return null;
         }
-        const settleMs = this.settings.humanPacingEnabled ? 450 : 250;
+        const settleMs =
+          this.humanPreClickDelay && this.settings.humanPacingEnabled
+            ? (mc.sendSettleMs || 950)
+            : (this.settings.humanPacingEnabled ? 450 : 250);
         const sinceFill = now - mc.phaseAt;
         if (sinceFill < settleMs) {
           this.emitState();
@@ -9505,21 +10065,31 @@
       }
 
       const promptText = this.settings.missingChipContinuePrompt || D.DEFAULT_SETTINGS.missingChipContinuePrompt || '继续';
-      const delayMs = Math.max(1000, Number(this.settings.missingChipContinueDelayMs) || 4000);
+      const baseDelayMs = Math.max(1000, Number(this.settings.missingChipContinueDelayMs) || 4000);
 
       if (!this.missingChipContinue || this.missingChipContinue.fp !== fp) {
+        const extraJitter =
+          this.humanPreClickDelay && this.settings.humanPacingEnabled
+            ? this.pickHumanDelay(1000, 2800, 0.2) + this.getBurstExtraDelayMs(now)
+            : 0;
         this.missingChipContinue = {
           phase: 'waiting',
           fp,
           contentFp,
           firstSeenAt: now,
           phaseAt: now,
+          targetDelayMs: baseDelayMs + extraJitter,
+          sendSettleMs:
+            this.humanPreClickDelay && this.settings.humanPacingEnabled
+              ? this.pickHumanDelay(800, 1700, 0.1)
+              : (this.settings.humanPacingEnabled ? 450 : 250),
           cue: truncCue || promptCue,
           promptText,
           inputEl: null
         };
       }
 
+      const delayMs = this.missingChipContinue.targetDelayMs || baseDelayMs;
       const waitedMs = now - this.missingChipContinue.firstSeenAt;
       if (waitedMs < delayMs) {
         const remMs = Math.max(200, delayMs - waitedMs);
@@ -9730,6 +10300,7 @@
       if (this.isNonChatPage) {
         this.isGenerating = false;
         this.resetStallMonitor(true);
+        this.stopSilentAudioKeepalive();
         this.emitState();
         return { action: 'noop', reason: 'non_chat_page' };
       }
@@ -9761,11 +10332,12 @@
         this.pendingPromptSendVerify = null;
       }
 
-      // Emergency stop & hard model-unavailable error block EVERYTHING (Allow, Continue & Recovery)
+      // Emergency stop, anti-bot challenge & hard model-unavailable error block EVERYTHING (Allow, Continue & Recovery)
       if (
         this.circuitBreaker.tripped &&
         (this.circuitBreaker.reasonCode === 'emergency_stop' ||
-          this.circuitBreaker.reasonCode === 'model_unavailable')
+          this.circuitBreaker.reasonCode === 'model_unavailable' ||
+          this.circuitBreaker.reasonCode === 'anti_bot')
       ) {
         if (this.modelGuard && this.modelGuard.manual && this.modelGuard.inspectOnly) {
           const inspectRes = this.stepModelGuard(now, turns, searchRoots);
@@ -9797,8 +10369,22 @@
       if (!this.settings.enabled) {
         this.detectCurrentModelInfo(searchRoots);
         this.resetStallMonitor(true);
+        this.stopSilentAudioKeepalive();
         this.emitState();
         return { action: 'noop', reason: 'disabled' };
+      }
+
+      if (this.silentAudio) {
+        const wantAudio = Boolean(
+          this.settings.enabled &&
+            this.settings.backgroundMode &&
+            this.settings.silentAudioKeepalive &&
+            !this.isNonChatPage &&
+            !(this.circuitBreaker && this.circuitBreaker.tripped)
+        );
+        if (wantAudio !== this.silentAudio.wanted) {
+          this.syncSilentAudioKeepalive();
+        }
       }
 
       const clickables = collectClickableElements(this.doc, this.win, searchRoots);
@@ -9823,6 +10409,16 @@
         }
       }
 
+      // 0. Anti-Bot / Unusual Traffic / CAPTCHA instant circuit breaker (halts BEFORE any Allow or Continue click!)
+      const antiBotHit = this.detectAntiBotChallenge(turns, searchRoots);
+      if (antiBotHit) {
+        this.pendingHumanAction = null;
+        this.missingChipContinue = null;
+        this.addLog(this.tr('logAntiBotTripped', { kw: antiBotHit }));
+        this.tripBreaker('anti_bot', null, 'breakerReasonAntiBot');
+        return { action: 'tripped', reason: 'anti_bot', keyword: antiBotHit };
+      }
+
       // 1. Check MCP Permission Allow first (works even while Gemini turn is paused mid-generation!)
       if (this.settings.autoAllow) {
         const allowElapsed = now - this.lastAllowClickAt;
@@ -9833,6 +10429,10 @@
         if (allowElapsed >= effectiveAllowCooldown) {
           const allowHit = this.findAllowCandidate(clickables);
           if (allowHit) {
+            const allowPaceWait = this.stepHumanPreClickDelay('allow', allowHit.item.el, now, '');
+            if (allowPaceWait) {
+              return allowPaceWait;
+            }
             this.trackClicked(allowHit.item.el);
             this.trackClickAttempt(allowHit.item.el, {
               kind: 'allow',
@@ -10259,6 +10859,12 @@
         return { action: 'tripped', reason: 'stagnant_output' };
       }
 
+      // Layer H: Human-like reading & reaction pre-click delay (anti-bot pacing in real browser)
+      const contPaceWait = this.stepHumanPreClickDelay('continue', contHit.item.el, now, getLatestResponseText(turns));
+      if (contPaceWait) {
+        return contPaceWait;
+      }
+
       // Safe to click continue!
       this.trackClicked(contHit.item.el);
       this.trackClickAttempt(contHit.item.el, {
@@ -10332,6 +10938,7 @@
   // Export for unit / integration tests
   root.GMAH_ENGINE = {
     GmahEngine,
+    SilentAudioKeepalive,
     collectClickableElements,
     getAssistantTurns,
     getUserQueries,
@@ -10550,52 +11157,67 @@
       }
     }
 
+    let chatOverridesWriteQueue = Promise.resolve();
     const saveChatOverrides = (overridesMap, meta) => {
       if (!isContextAlive() || !hasChromeStorage) return;
       const keyName = D.CHAT_OVERRIDES_KEY || 'gmah_chat_overrides_v1';
-      try {
-        if (meta && meta.conversationKey && typeof chrome.storage.local.get === 'function') {
-          chrome.storage.local.get([keyName], (res) => {
-            if (!isContextAlive()) return;
-            const currentMap =
-              typeof D.sanitizeChatOverridesMap === 'function'
-                ? D.sanitizeChatOverridesMap(res && res[keyName])
-                : {};
-            if (meta.removedKey && meta.removedKey !== meta.conversationKey) {
-              delete currentMap[meta.removedKey];
-            }
-            if (meta.override && typeof D.hasChatOverrideChanges === 'function' && D.hasChatOverrideChanges(meta.override)) {
-              currentMap[meta.conversationKey] = D.sanitizeChatOverride(meta.override);
-            } else {
-              delete currentMap[meta.conversationKey];
-            }
-            const finalMap =
-              typeof D.sanitizeChatOverridesMap === 'function'
-                ? D.sanitizeChatOverridesMap(currentMap)
-                : currentMap;
-            engine.chatOverrides = finalMap;
-            try {
-              chrome.storage.local.set({ [keyName]: finalMap });
-            } catch (_) {
-              teardownStaleContext();
-            }
-          });
+      const metaCopy = meta ? Object.assign({}, meta, { override: meta.override ? Object.assign({}, meta.override) : null }) : null;
+      const mapCopy = overridesMap && typeof overridesMap === 'object' ? Object.assign({}, overridesMap) : {};
+      chatOverridesWriteQueue = chatOverridesWriteQueue.then(() => new Promise((resolve) => {
+        if (!isContextAlive() || !hasChromeStorage) {
+          resolve();
           return;
         }
-        const cleaned =
-          typeof D.sanitizeChatOverridesMap === 'function'
-            ? D.sanitizeChatOverridesMap(overridesMap)
-            : Object.assign({}, overridesMap || {});
-        chrome.storage.local.set({ [keyName]: cleaned });
-      } catch (_) {
-        teardownStaleContext();
-      }
+        try {
+          if (metaCopy && metaCopy.conversationKey && typeof chrome.storage.local.get === 'function') {
+            chrome.storage.local.get([keyName], (res) => {
+              if (!isContextAlive()) {
+                resolve();
+                return;
+              }
+              const currentMap =
+                typeof D.sanitizeChatOverridesMap === 'function'
+                  ? D.sanitizeChatOverridesMap(res && res[keyName])
+                  : {};
+              if (metaCopy.removedKey && metaCopy.removedKey !== metaCopy.conversationKey) {
+                delete currentMap[metaCopy.removedKey];
+              }
+              if (metaCopy.override && typeof D.hasChatOverrideChanges === 'function' && D.hasChatOverrideChanges(metaCopy.override)) {
+                currentMap[metaCopy.conversationKey] = D.sanitizeChatOverride(metaCopy.override);
+              } else {
+                delete currentMap[metaCopy.conversationKey];
+              }
+              const finalMap =
+                typeof D.sanitizeChatOverridesMap === 'function'
+                  ? D.sanitizeChatOverridesMap(currentMap)
+                  : currentMap;
+              engine.chatOverrides = finalMap;
+              try {
+                chrome.storage.local.set({ [keyName]: finalMap }, () => resolve());
+              } catch (_) {
+                teardownStaleContext();
+                resolve();
+              }
+            });
+            return;
+          }
+          const cleaned =
+            typeof D.sanitizeChatOverridesMap === 'function'
+              ? D.sanitizeChatOverridesMap(mapCopy)
+              : Object.assign({}, mapCopy);
+          chrome.storage.local.set({ [keyName]: cleaned }, () => resolve());
+        } catch (_) {
+          teardownStaleContext();
+          resolve();
+        }
+      }));
     };
 
     const engine = new GmahEngine({
       doc: document,
       win: window,
       ignoreStaleInitialContinue: true,
+      humanPreClickDelay: true,
       // Never start with default enabled:true before persisted chrome.storage.local settings load!
       settings: hasChromeStorage ? { enabled: false } : undefined,
       clickFn: (el, win, attempt, randomFn) => {
@@ -10653,12 +11275,13 @@
       }
     });
 
-    function showHudToggleToast(key, nextVal, labelKey) {
+    function showHudToggleToast(key, nextVal, labelKey, scopeTag) {
       if (!hud || contextInvalidated || typeof hud.showToast !== 'function') return;
+      const prefix = scopeTag ? `[${scopeTag}] ` : '';
       if (key === 'modelLockEnabled') {
         const pref = engine.settings.preferredModel || '';
         hud.showToast({
-          title: engine.tr(nextVal ? 'hudToastModelLockOnTitle' : 'hudToastModelLockOffTitle'),
+          title: `${prefix}${engine.tr(nextVal ? 'hudToastModelLockOnTitle' : 'hudToastModelLockOffTitle')}`,
           detail: nextVal
             ? (pref
                 ? engine.tr('hudToastModelLockOnDetail', { model: pref })
@@ -10672,7 +11295,7 @@
       if (key === 'autoBranchOnRepeatedError') {
         const maxThreshold = Math.max(3, Number(engine.settings.errorBranchThreshold) || 10);
         hud.showToast({
-          title: engine.tr(nextVal ? 'hudToastErrorBranchOnTitle' : 'hudToastErrorBranchOffTitle'),
+          title: `${prefix}${engine.tr(nextVal ? 'hudToastErrorBranchOnTitle' : 'hudToastErrorBranchOffTitle')}`,
           detail: engine.tr(nextVal ? 'hudToastErrorBranchOnDetail' : 'hudToastErrorBranchOffDetail', {
             max: maxThreshold
           }),
@@ -10682,9 +11305,9 @@
         return;
       }
       hud.showToast({
-        title: engine.tr(nextVal ? 'hudToastToggleOnTitle' : 'hudToastToggleOffTitle', {
+        title: `${prefix}${engine.tr(nextVal ? 'hudToastToggleOnTitle' : 'hudToastToggleOffTitle', {
           feature: engine.tr(labelKey)
-        }),
+        })}`,
         detail: '',
         tone: nextVal ? 'success' : 'info',
         durationMs: 2800
@@ -10700,7 +11323,9 @@
 
     function toggleScopedSetting(key, scope, labelKey) {
       if (!isContextAlive()) return;
+      engine.syncConversationKeyFromLocation();
       const useChatScope = scope !== 'global' && Boolean(engine.conversationKey) && !engine.isNonChatPage;
+      const scopeTag = engine.tr(useChatScope ? 'scopeChat' : 'scopeGlobal');
       if (useChatScope) {
         const nextVal = !engine.settings[key];
         engine.updateChatOverride({ [key]: nextVal }, true);
@@ -10716,7 +11341,7 @@
             val: engine.tr(nextVal ? 'stateOn' : 'stateOff')
           })
         );
-        showHudToggleToast(key, nextVal, labelKey);
+        showHudToggleToast(key, nextVal, labelKey, scopeTag);
         engine.emitState();
         return;
       }
@@ -10744,7 +11369,7 @@
           `🌿 ${engine.tr('hudRowErrorBranch')}: ${engine.tr(nextVal ? 'stateOn' : 'stateOff')}`
         );
       }
-      showHudToggleToast(key, nextVal, labelKey);
+      showHudToggleToast(key, nextVal, labelKey, scopeTag);
       engine.emitState();
     }
 
@@ -10778,12 +11403,99 @@
         onToggleAllow: (scope) => toggleScopedSetting('autoAllow', scope, 'hudRowAllow'),
         onToggleContinue: (scope) => toggleScopedSetting('autoContinue', scope, 'hudRowContinue'),
         onToggleBackground: (scope) => toggleScopedSetting('backgroundMode', scope, 'hudRowBackground'),
+        onToggleSilentAudio: (explicitVal, scope) => {
+          if (!isContextAlive()) return;
+          engine.syncConversationKeyFromLocation();
+          const useChatScope = scope !== 'global' && Boolean(engine.conversationKey) && !engine.isNonChatPage;
+          const scopeTag = engine.tr(useChatScope ? 'scopeChat' : 'scopeGlobal');
+          const baseVal = useChatScope ? engine.settings.silentAudioKeepalive : engine.globalSettings.silentAudioKeepalive;
+          const nextVal = typeof explicitVal === 'boolean' ? explicitVal : !baseVal;
+          if (useChatScope) {
+            const ovPatch = { silentAudioKeepalive: nextVal };
+            if (nextVal && !engine.settings.backgroundMode) {
+              ovPatch.backgroundMode = true;
+            }
+            engine.updateChatOverride(ovPatch, true);
+          } else {
+            const patch = { silentAudioKeepalive: nextVal };
+            if (nextVal && !engine.globalSettings.backgroundMode) {
+              patch.backgroundMode = true;
+            }
+            engine.updateSettings(patch, true);
+          }
+          syncBackgroundKeepaliveLock();
+          const audioState = engine.settings.silentAudioKeepalive
+            ? engine.notifyUserGestureForAudio()
+            : engine.stopSilentAudioKeepalive();
+          engine.addLog(
+            engine.tr(
+              nextVal
+                ? (audioState === 'active' ? 'logSilentAudioOn' : 'logSilentAudioWaiting')
+                : 'logSilentAudioOff'
+            )
+          );
+          if (hud && typeof hud.showToast === 'function') {
+            hud.showToast({
+              title: `[${scopeTag}] ${engine.tr(nextVal ? 'hudToastSilentAudioOnTitle' : 'hudToastSilentAudioOffTitle')}`,
+              detail: engine.tr(
+                nextVal
+                  ? (audioState === 'active' ? 'hudToastSilentAudioOnDetail' : 'hudToastSilentAudioWaitingDetail')
+                  : 'hudToastSilentAudioOffDetail'
+              ),
+              tone: nextVal ? 'success' : 'info',
+              durationMs: 4200
+            });
+          }
+          engine.emitState();
+        },
+        onOpenGitHub: () => {
+          if (!isContextAlive()) return;
+          const repoUrl = (D && D.GITHUB_REPO_URL) || 'https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper';
+          try {
+            const opened = typeof window !== 'undefined' && typeof window.open === 'function'
+              ? window.open(repoUrl, '_blank', 'noopener,noreferrer')
+              : null;
+            if (opened) return;
+          } catch (_) {}
+          sendToBackground({ type: 'GMAH_OPEN_GITHUB' });
+        },
+        onCompleteOnboarding: () => {
+          if (!isContextAlive()) return;
+          if (!engine.globalSettings.onboardingCompleted) {
+            engine.updateSettings({ onboardingCompleted: true }, true);
+          }
+        },
+        onSkipOnboarding: () => {
+          if (!isContextAlive()) return;
+          if (!engine.globalSettings.onboardingCompleted) {
+            engine.updateSettings({ onboardingCompleted: true }, true);
+          }
+        },
         onToggleNotification: (scope) => toggleScopedSetting('stallAlertEnabled', scope, 'hudRowNotif'),
         onToggleStallRecover: (scope) => toggleScopedSetting('stallAutoRecoverEnabled', scope, 'hudRowStallRecover'),
         onToggleModelLock: (scope) => {
           if (!isContextAlive()) return;
+          engine.syncConversationKeyFromLocation();
+          const useChatScope = scope !== 'global' && Boolean(engine.conversationKey) && !engine.isNonChatPage;
+          const defaultPreset = (D && Array.isArray(D.MODEL_PRESETS) && D.MODEL_PRESETS[0]) || 'Auto';
+          if (useChatScope) {
+            const nextVal = !engine.settings.modelLockEnabled;
+            const ovPatch = { modelLockEnabled: nextVal };
+            if (nextVal && !engine.settings.preferredModel) {
+              ovPatch.preferredModel = defaultPreset;
+            }
+            engine.updateChatOverride(ovPatch, true);
+            engine.addLog(
+              engine.tr('logChatOverrideSet', {
+                key: engine.tr('hudRowModelLock'),
+                val: engine.tr(nextVal ? 'stateOn' : 'stateOff')
+              })
+            );
+            showHudToggleToast('modelLockEnabled', nextVal, 'hudRowModelLock', engine.tr('scopeChat'));
+            engine.emitState();
+            return;
+          }
           if (!engine.globalSettings.preferredModel) {
-            const defaultPreset = (D && Array.isArray(D.MODEL_PRESETS) && D.MODEL_PRESETS[0]) || 'Pro';
             engine.updateSettings({ preferredModel: defaultPreset }, true);
           }
           toggleScopedSetting('modelLockEnabled', scope, 'hudRowModelLock');
@@ -10802,21 +11514,32 @@
           }
           sendToBackground({ type: 'GMAH_OPEN_POPUP' });
         },
-        onSetPreferredModel: (modelName) => {
+        onSetPreferredModel: (modelName, scope) => {
           if (!isContextAlive()) return;
+          engine.syncConversationKeyFromLocation();
           const clean = D.sanitizeModelName(modelName, '');
-          const patch = { preferredModel: clean };
-          if (clean && !engine.settings.modelLockEnabled) {
-            patch.modelLockEnabled = true;
+          const useChatScope = scope !== 'global' && Boolean(engine.conversationKey) && !engine.isNonChatPage;
+          const scopeTag = engine.tr(useChatScope ? 'scopeChat' : 'scopeGlobal');
+          if (useChatScope) {
+            const ovPatch = { preferredModel: clean };
+            if (clean && !engine.settings.modelLockEnabled) {
+              ovPatch.modelLockEnabled = true;
+            }
+            engine.updateChatOverride(ovPatch, true);
+          } else {
+            const patch = { preferredModel: clean };
+            if (clean && !engine.globalSettings.modelLockEnabled) {
+              patch.modelLockEnabled = true;
+            }
+            engine.updateSettings(patch, true);
           }
-          engine.updateSettings(patch, true);
           if (clean) {
-            const effLvl = engine.settings.preferredThinkingLevel || '';
+            const effLvl = (useChatScope ? engine.settings : engine.globalSettings).preferredThinkingLevel || '';
             const displayModel = effLvl ? `${clean} · ${effLvl}` : clean;
-            engine.addLog(engine.tr('logPreferredModelSet', { model: displayModel }));
+            engine.addLog(`[${scopeTag}] ${engine.tr('logPreferredModelSet', { model: displayModel })}`);
             if (hud && typeof hud.showToast === 'function') {
               hud.showToast({
-                title: engine.tr('hudToastModelSetTitle', { model: displayModel }),
+                title: `[${scopeTag}] ${engine.tr('hudToastModelSetTitle', { model: displayModel })}`,
                 detail: engine.tr('hudToastModelSetDetail', { model: displayModel }),
                 tone: 'success',
                 durationMs: 3800
@@ -10833,17 +11556,27 @@
             }
           }
         },
-        onSetPreferredThinkingLevel: (levelName) => {
+        onSetPreferredThinkingLevel: (levelName, scope) => {
           if (!isContextAlive()) return;
+          engine.syncConversationKeyFromLocation();
           const clean = D.sanitizeModelName(levelName, '');
-          engine.updateSettings({ preferredThinkingLevel: clean }, true);
-          const curModel = engine.settings.preferredModel || '';
-          const effLvl = engine.settings.preferredThinkingLevel || '';
+          const useChatScope = scope !== 'global' && Boolean(engine.conversationKey) && !engine.isNonChatPage;
+          const scopeTag = engine.tr(useChatScope ? 'scopeChat' : 'scopeGlobal');
+          if (useChatScope) {
+            engine.updateChatOverride({ preferredThinkingLevel: clean }, true);
+          } else {
+            engine.updateSettings({ preferredThinkingLevel: clean }, true);
+          }
+          const activeCfg = useChatScope ? engine.settings : engine.globalSettings;
+          const curModel = activeCfg.preferredModel || '';
+          const effLvl = activeCfg.preferredThinkingLevel || '';
           if (hud && typeof hud.showToast === 'function') {
             hud.showToast({
-              title: effLvl
-                ? engine.tr('toastThinkingLevelSet', { level: curModel ? `${curModel} · ${effLvl}` : effLvl })
-                : engine.tr('toastThinkingLevelAuto'),
+              title: `[${scopeTag}] ${
+                effLvl
+                  ? engine.tr('toastThinkingLevelSet', { level: curModel ? `${curModel} · ${effLvl}` : effLvl })
+                  : engine.tr('toastThinkingLevelAuto')
+              }`,
               detail: curModel && effLvl ? engine.tr('hudToastModelSetDetail', { model: `${curModel} · ${effLvl}` }) : '',
               tone: 'info',
               durationMs: 3200
@@ -10970,6 +11703,15 @@
               }
             }
             engine.emitState();
+            if (
+              hud &&
+              typeof hud.openGuide === 'function' &&
+              engine.settings.showHud &&
+              !engine.globalSettings.onboardingCompleted &&
+              !engine.isNonChatPage
+            ) {
+              hud.openGuide(0);
+            }
             if (canRunScanInCurrentVisibility() && engine.settings.enabled) {
               runScanAndSchedule();
             }
@@ -11090,6 +11832,7 @@
 
     function handlePointerDown(ev) {
       if (!isContextAlive() || !ev.isTrusted) return;
+      engine.notifyUserGestureForAudio();
       if (isEventInsideHud(ev)) return;
       const path = typeof ev.composedPath === 'function' ? ev.composedPath() : null;
       const t = (path && path.length > 0 ? path[0] : null) || ev.target;
@@ -11118,6 +11861,7 @@
 
     function handleKeydown(ev) {
       if (!isContextAlive() || !ev.isTrusted) return;
+      engine.notifyUserGestureForAudio();
       if (isEventInsideHud(ev)) return;
       if ((ev.key === 'Enter' || ev.key === ' ') && !ev.isComposing) {
         const pickedModel = extractUserSelectedModelFromEvent(ev, document, window);
@@ -11277,7 +12021,8 @@
               res.action.startsWith('error_branch_') ||
               res.action === 'prompt_send_retry')) ||
           (typeof res.reason === 'string' &&
-            (res.reason.startsWith('stall_recover_') ||
+            (res.reason === 'human_pacing' ||
+              res.reason.startsWith('stall_recover_') ||
               res.reason.startsWith('model_switch_') ||
               res.reason.startsWith('missing_chip_') ||
               res.reason.startsWith('error_recover_') ||
@@ -11301,12 +12046,14 @@
         connectBackgroundPort();
       }
       if (!document.hidden && engine.settings.backgroundMode) {
-        // Returning from hidden / screen-off / sleep: re-acquire keepalive lock, refresh port & scan immediately
+        // Returning from hidden / screen-off / sleep: re-acquire keepalive lock, audio keepalive, refresh port & scan immediately
         syncBackgroundKeepaliveLock();
+        engine.syncSilentAudioKeepalive();
         forceReconnectBackgroundPort();
         sendToBackground({ type: 'GMAH_TAB_KEEPALIVE', hidden: false });
       } else if (document.hidden && engine.settings.backgroundMode) {
         syncBackgroundKeepaliveLock();
+        engine.syncSilentAudioKeepalive();
         sendToBackground({ type: 'GMAH_TAB_KEEPALIVE', hidden: true });
         sendToBackground({
           type: 'GMAH_SCHEDULE_TICK',
@@ -11336,6 +12083,7 @@
       if (!isContextAlive()) return;
       if (engine.settings.backgroundMode) {
         syncBackgroundKeepaliveLock();
+        engine.syncSilentAudioKeepalive();
         forceReconnectBackgroundPort();
         sendToBackground({ type: 'GMAH_TAB_KEEPALIVE', hidden: Boolean(document.hidden) });
       } else if (!bgPort) {
@@ -11421,11 +12169,13 @@
 
     function handlePageFreeze() {
       releaseBackgroundKeepaliveLock();
+      engine.stopSilentAudioKeepalive();
     }
 
     function handlePageResume() {
       if (!isContextAlive()) return;
       syncBackgroundKeepaliveLock();
+      engine.syncSilentAudioKeepalive();
       forceReconnectBackgroundPort();
       if (canRunScanInCurrentVisibility()) {
         runScanAndSchedule();
@@ -11444,6 +12194,7 @@
       if (contextInvalidated) return;
       contextInvalidated = true;
       releaseBackgroundKeepaliveLock();
+      engine.stopSilentAudioKeepalive();
       try {
         if (document && document.documentElement) {
           if (typeof document.documentElement.setAttribute === 'function') {
@@ -11822,7 +12573,12 @@
           }
           sendResponse({ ok: true, state: engine.getState() });
         } else if (msg.type === 'GMAH_UPDATE_CHAT_OVERRIDE' && msg.override) {
-          engine.updateChatOverride(msg.override, true);
+          engine.syncConversationKeyFromLocation();
+          const ov = Object.assign({}, msg.override);
+          if (ov.silentAudioKeepalive === true && !engine.settings.backgroundMode && !Object.prototype.hasOwnProperty.call(ov, 'backgroundMode')) {
+            ov.backgroundMode = true;
+          }
+          engine.updateChatOverride(ov, true);
           syncBackgroundKeepaliveLock();
           if (engine.settings.enabled && engine.settings.backgroundMode && !bgPort) {
             connectBackgroundPort();
@@ -11833,6 +12589,7 @@
           syncBackgroundKeepaliveLock();
           sendResponse({ ok: true, state: engine.getState() });
         } else if (msg.type === 'GMAH_GET_STATE') {
+          engine.syncConversationKeyFromLocation();
           if (engine.settings.enabled && engine.settings.backgroundMode && !bgPort) {
             connectBackgroundPort();
           }
@@ -11869,6 +12626,14 @@
         } else if (msg.type === 'GMAH_RESET_HUD_POS') {
           if (hud && typeof hud.resetPosition === 'function') {
             hud.resetPosition();
+          }
+          sendResponse({ ok: true, state: engine.getState() });
+        } else if (msg.type === 'GMAH_OPEN_GUIDE') {
+          if (engine.globalSettings.hudMinimized) {
+            engine.updateSettings({ hudMinimized: false }, true);
+          }
+          if (hud && typeof hud.openGuide === 'function') {
+            hud.openGuide(0);
           }
           sendResponse({ ok: true, state: engine.getState() });
         }

@@ -785,6 +785,7 @@ function runTests(test) {
         backgroundMode: true,
         autoAllow: true,
         autoContinue: true,
+        humanPacingEnabled: false,
         idleSettleMs: 1800,
         continueCooldownMs: 4000
       }),
@@ -1256,7 +1257,7 @@ function runTests(test) {
     pumpTimers(1500, 250);
     assert.strictEqual(sendBtn.clickCount, 0, 'Human pacing must NOT rush Send immediately after Stop');
 
-    pumpTimers(5500, 250);
+    pumpTimers(10000, 250);
     assert.strictEqual(sendBtn.clickCount, 1, 'SW human-paced ticks must complete Stop -> Type -> Pause -> Send');
     assert.strictEqual(waitBar.style.display, 'none', 'Wait bar must hide after recovery completes');
 
@@ -1276,7 +1277,7 @@ function runTests(test) {
     pumpTimers(1000, 200);
     assert.strictEqual(sendBtn.clickCount, 1, 'Manual "立即续接" must also respect human anti-throttle pacing before Send');
 
-    pumpTimers(5000, 200);
+    pumpTimers(8000, 200);
     assert.strictEqual(sendBtn.clickCount, 2, 'Clicking HUD "立即续接" must complete human-paced typing and auto-send "继续"');
   });
 
@@ -1430,7 +1431,7 @@ function runTests(test) {
       },
       storage: {
         local: {
-          get(_k, cb) { cb({ [D.STORAGE_KEY]: D.mergeSettings({ enabled: true, backgroundMode: true }) }); },
+          get(_k, cb) { cb({ [D.STORAGE_KEY]: D.mergeSettings({ enabled: true, backgroundMode: true, humanPacingEnabled: false }) }); },
           set(_o, cb) { if (cb) cb(); }
         },
         onChanged: { addListener() {} }

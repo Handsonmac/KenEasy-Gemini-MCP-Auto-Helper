@@ -8,20 +8,28 @@ KenEasy Gemini MCP Auto Helper
 ============================================================
 2. Summary / Short Description (max 132 chars)
 ============================================================
-v2.2 default model lock & auto-switch (error stop if unavailable), responsive multi-size support, BG/sleep continuation & 6-layer guard.
+v4.1.0 human anti-bot pacing, silent audio anti-freeze, per-chat isolation, Gemini 4 model/thinking lock, GitHub button & 10s guide.
 
 ============================================================
 3. Detailed Description (Paste everything below into description box)
 ============================================================
 KenEasy Gemini MCP Auto Helper is an open-source productivity extension engineered exclusively for Google Gemini (gemini.google.com).
 
-It automates repetitive MCP (Model Context Protocol) tool permission dialogs and continue action chips, locks your preferred working model with automatic drift recovery and hard error stops, and shields your account with per-chat controls, isolated emergency stops, background/minimized/sleep click hardening, and an industrial-grade 6-layer circuit breaker.
+It automates repetitive MCP (Model Context Protocol) tool permission dialogs and continue action chips while keeping sessions natural and safe. v4.1.0 introduces **Deep Human-Like Anti-Bot Pacing & Instant Unusual-Traffic Breaker**, **Silent Audio Anti-Freeze Keepalive**, **Strict Per-Chat vs Global Default Isolation**, **One-Click GitHub Shortcuts**, and a **10-Second 4-Step Quick Guide**.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✨ KEY FEATURES (V2.2)
+✨ KEY FEATURES (V4.1.0)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-🎯 0. DEFAULT MODEL LOCK & RESPONSIVE AUTO-SWITCH GUARD 🆕
+🛡️ 0. DEEP HUMAN-LIKE ANTI-BOT PACING & INSTANT BREAKER 🆕
+• Bell-curve randomized reaction & reading delays before Allow (1.1–2.7s) and Continue (1.8–4.6s + reply-length reading pause) with mid-wait hover warm-up—no robotic 0ms clicking.
+• Organic off-center click coordinates & pointer approach paths across foreground and MAIN-world background clicks, 20s / 60s / 5min 3-tier burst throttling, and exponential error backoff.
+• Instant `anti_bot` circuit breaker on Google unusual-traffic notices or visible reCAPTCHA frames before any click executes.
+
+🔊 1. SILENT AUDIO ANTI-FREEZE KEEPALIVE 🆕
+• Opt-in inaudible 18Hz Web Audio track prevents Chrome from freezing background Gemini tabs after 5 minutes without affecting music or videos; stops immediately when turned off or leaving the chat, with a concise `?` explainer card.
+
+🎯 2. GEMINI 4 DEFAULT MODEL & THINKING LEVEL LOCK GUARD
 • Configure your preferred working model (presets, custom input, or one-click "Use Current" / "Detect Models") globally or per chat. Whenever Gemini drifts or resets (including on fresh `/app` chats, before Continue, and before Stall Auto-Recovery), the extension automatically switches back without interrupting active streaming.
 • Works across desktop `<header>` bars, composer toolbars, Shadow DOM, narrow mobile icon triggers + bottom sheets, high zoom (`visualViewport` HUD clamping), and minimized/background tabs with double-toggle prevention.
 • If the preferred model is disabled/quota-locked, missing, rejected by an error banner, or repeatedly reverted beyond your retry cap, automation halts cleanly (`model_unavailable`), shows a red `ERR` icon badge, and dispatches an OS desktop alert.
