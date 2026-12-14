@@ -8,7 +8,7 @@ KenEasy Gemini MCP Auto Helper
 ============================================================
 2. Summary / Short Description (max 132 chars)
 ============================================================
-v4.2.0 20k-node zero-lag engine, Gemini 4 (Neon/Carbon/Hydrogen/Argon) & thinking lock, anti-bot pacing, silent audio & per-chat isolation.
+v4.2.0 20k-node zero-lag engine, Gemini 4 (Neon/Carbon/Hydrogen/Argon) & thinking lock, anti-bot pacing & silent audio keepalive.
 
 ============================================================
 3. Detailed Description (Paste everything below into description box)

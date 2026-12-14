@@ -1,5 +1,5 @@
 ================================================================================
-Chrome Web Store Reviewer - Permissions Justifications (v2.2)
+Chrome Web Store Reviewer - Permissions Justifications (v4.2.0)
 (直接复制每一项后面的英文文本粘贴到 Chrome 开发者后台对应权限说明输入框)
 ================================================================================
 
@@ -30,7 +30,7 @@ Required to maintain periodic keepalive heartbeats, minimized-window follow-up w
 
 6. Permission: scripting (脚本注入权限):
 --------------------------------------------------------------------------------
-Required to (1) dynamically inject bundled content scripts into already-opened https://gemini.google.com/* tabs upon extension install or update without requiring a browser restart, and (2) execute a strictly local, self-contained world: "MAIN" helper (mainWorldClickByToken and a lightweight renderer wake ping) exclusively on Gemini tabs when background, minimized, or unfocused tab throttling affects isolated-world clicks on Shadow DOM or Angular Material confirmation chips. No remote code is fetched or executed, and no arbitrary page data is extracted.
+Required to (1) dynamically inject bundled local content scripts (defaults.js, src/*.js, hud.js, content.js) into already-opened https://gemini.google.com/* tabs upon extension install or update without requiring a browser restart, and (2) execute strictly local, self-contained world: "MAIN" helpers (mainWorldClickByToken, mainWorldFillPromptByToken, and mainWorldInstallOrFlushHiddenRafBridge) exclusively on Gemini tabs when background, minimized, or unfocused tab throttling affects isolated-world clicks, prompt submission, or Angular rendering. No remote code is fetched or executed, and no arbitrary page data is extracted.
 
 
 7. Permission: notifications (桌面通知权限):

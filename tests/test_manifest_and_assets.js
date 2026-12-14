@@ -22,6 +22,8 @@ function runTests(test) {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     assert.strictEqual(manifest.manifest_version, 3);
     assert.strictEqual(manifest.version, '4.2.0', "manifest.json version must be '4.2.0'");
+    assert.ok(manifest.name.length <= 45, `manifest.name exceeds CWS 45-char limit (${manifest.name.length})`);
+    assert.ok(manifest.description.length <= 132, `manifest.description exceeds CWS 132-char limit (${manifest.description.length})`);
     assert.ok(manifest.permissions.includes('storage'));
     assert.ok(manifest.permissions.includes('tabs'));
     assert.ok(manifest.permissions.includes('alarms'));
@@ -245,6 +247,18 @@ function runTests(test) {
         !/\n\s*\.dashboard-grid\s*\{/.test(block),
         'Narrow @media single-column fallback must be scoped to body.standalone-mode only'
       );
+    }
+  });
+
+  test('Chrome Web Store listing titles (<=45) and summaries (<=132) obey hard CWS limits across all 4 locales', () => {
+    for (const lf of ['LISTING_en.txt', 'LISTING_zh_CN.txt', 'LISTING_zh_TW.txt', 'LISTING_ja.txt']) {
+      const lines = fs
+        .readFileSync(path.join(ROOT, 'store-submission', '05-listing-texts', lf), 'utf8')
+        .split(/\r?\n/);
+      const title = (lines[5] || '').trim();
+      const summary = (lines[10] || '').trim();
+      assert.ok(title.length > 0 && title.length <= 45, `${lf} title exceeds 45 chars (${title.length})`);
+      assert.ok(summary.length > 0 && summary.length <= 132, `${lf} summary exceeds 132 chars (${summary.length})`);
     }
   });
 }

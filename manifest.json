@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "KenEasy Gemini MCP Auto Helper",
   "version": "4.2.0",
-  "description": "Google Gemini MCP 自动化助手 v4.2.0：6 模块架构重构与 20,000 节点长对话零卡顿引擎（重排与样式计算降幅 >99.7%）、Gemini 4 全系模型（Neon/Carbon/Hydrogen/Argon）与思考等级锁定、深度拟人防风控、静音防休眠保活及严格单对话隔离。",
+  "description": "Google Gemini MCP 自动化助手 v4.2.0：6 模块架构与 2 万节点零卡顿引擎、Gemini 4 (Neon/Carbon) 模型与思考等级锁定、深度拟人防风控、静音防休眠保活及严格单对话隔离。",
   "permissions": [
     "storage",
     "tabs",
