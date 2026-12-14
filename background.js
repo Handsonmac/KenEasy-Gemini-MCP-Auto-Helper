@@ -53,7 +53,26 @@
           const direct = rootNode.querySelector(selector);
           if (direct) return direct;
         }
-        if (typeof rootNode.querySelectorAll === 'function') {
+        const scanStart = rootNode === document ? (document.body || document.documentElement || document) : rootNode;
+        if (scanStart && scanStart.children && typeof scanStart.children.length === 'number') {
+          const stack = [];
+          for (let i = scanStart.children.length - 1; i >= 0; i--) stack.push(scanStart.children[i]);
+          let guard = 0;
+          while (stack.length > 0 && guard++ < 60000) {
+            const cur = stack.pop();
+            if (!cur || visited.has(cur)) continue;
+            visited.add(cur);
+            const sr = cur.shadowRoot;
+            if (sr && !visited.has(sr)) {
+              const hit = findInRoot(sr, depth + 1);
+              if (hit) return hit;
+            }
+            const ch = cur.children;
+            if (ch && ch.length > 0) {
+              for (let i = ch.length - 1; i >= 0; i--) stack.push(ch[i]);
+            }
+          }
+        } else if (typeof rootNode.querySelectorAll === 'function') {
           const all = rootNode.querySelectorAll('*');
           for (let i = 0; i < all.length; i++) {
             const sr = all[i] && all[i].shadowRoot;
@@ -332,35 +351,82 @@
         return { filled: false, sent: false, reason: 'extension_disabled' };
       }
 
-      const visited = new Set();
-      const findBySelector = (rootNode, sel, depth) => {
-        if (!rootNode || depth > 32 || visited.has(rootNode)) return null;
-        visited.add(rootNode);
-        if (typeof rootNode.querySelector === 'function') {
-          const direct = rootNode.querySelector(sel);
-          if (direct) return direct;
-        }
-        if (typeof rootNode.querySelectorAll === 'function') {
-          const all = rootNode.querySelectorAll('*');
-          for (let i = 0; i < all.length; i++) {
-            const sr = all[i] && all[i].shadowRoot;
-            if (sr && !visited.has(sr)) {
-              const hit = findBySelector(sr, sel, depth + 1);
-              if (hit) return hit;
+      // Single-pass ShadowRoot collector (iterative child DFS, zero repeated querySelectorAll('*'))
+      const collectSearchRootsOnce = (startRoot) => {
+        const roots = [];
+        const seen = new Set();
+        const walk = (rootNode, depth) => {
+          if (!rootNode || depth > 32 || roots.length >= 256 || seen.has(rootNode)) return;
+          seen.add(rootNode);
+          roots.push(rootNode);
+          const scanStart = rootNode === document ? (document.body || document.documentElement || document) : rootNode;
+          if (scanStart && scanStart.children && typeof scanStart.children.length === 'number') {
+            const stack = [];
+            for (let i = scanStart.children.length - 1; i >= 0; i--) stack.push(scanStart.children[i]);
+            let guard = 0;
+            while (stack.length > 0 && roots.length < 256 && guard++ < 60000) {
+              const cur = stack.pop();
+              if (!cur || seen.has(cur)) continue;
+              seen.add(cur);
+              if (cur.shadowRoot && !seen.has(cur.shadowRoot)) {
+                walk(cur.shadowRoot, depth + 1);
+              }
+              const ch = cur.children;
+              if (ch && ch.length > 0) {
+                for (let i = ch.length - 1; i >= 0; i--) stack.push(ch[i]);
+              }
             }
+          } else if (typeof rootNode.querySelectorAll === 'function') {
+            try {
+              const all = rootNode.querySelectorAll('*');
+              for (let i = 0; i < all.length; i++) {
+                const sr = all[i] && all[i].shadowRoot;
+                if (sr && !seen.has(sr)) walk(sr, depth + 1);
+              }
+            } catch (_) {}
+          }
+        };
+        walk(startRoot, 0);
+        return roots;
+      };
+
+      const searchRoots = collectSearchRootsOnce(document);
+
+      const findFirstInRoots = (sel) => {
+        for (let r = 0; r < searchRoots.length; r++) {
+          const rn = searchRoots[r];
+          if (rn && typeof rn.querySelector === 'function') {
+            try {
+              const hit = rn.querySelector(sel);
+              if (hit) return hit;
+            } catch (_) {}
           }
         }
         return null;
       };
 
+      const collectAllInRoots = (sel, out) => {
+        for (let r = 0; r < searchRoots.length; r++) {
+          const rn = searchRoots[r];
+          if (rn && typeof rn.querySelectorAll === 'function') {
+            try {
+              const matched = rn.querySelectorAll(sel);
+              for (let i = 0; i < matched.length; i++) {
+                if (matched[i]) out.push(matched[i]);
+              }
+            } catch (_) {}
+          }
+        }
+        return out;
+      };
+
       let el = null;
       if (typeof token === 'string' && token) {
         const selector = `[data-gmah-fill-target="${token.replace(/["\\]/g, '')}"]`;
-        el = findBySelector(document, selector, 0);
+        el = findFirstInRoots(selector);
       }
       if (!el) {
-        visited.clear();
-        el = findBySelector(document, '.ql-editor[contenteditable="true"], [contenteditable="true"][role="textbox"], textarea', 0);
+        el = findFirstInRoots('.ql-editor[contenteditable="true"], [contenteditable="true"][role="textbox"], textarea');
       }
       if (!el || el.isConnected === false) return { filled: false, sent: false, reason: 'not_found' };
       try {
@@ -499,37 +565,11 @@
         return false;
       };
 
-      const collectAllMatches = (rootNode, sel, out, seenNodes, depth) => {
-        if (!rootNode || depth > 32 || seenNodes.has(rootNode)) return;
-        seenNodes.add(rootNode);
-        if (typeof rootNode.querySelectorAll === 'function') {
-          try {
-            const matched = rootNode.querySelectorAll(sel);
-            for (let i = 0; i < matched.length; i++) {
-              if (matched[i]) out.push(matched[i]);
-            }
-          } catch (_) {}
-          try {
-            const all = rootNode.querySelectorAll('*');
-            for (let i = 0; i < all.length; i++) {
-              const sr = all[i] && all[i].shadowRoot;
-              if (sr && !seenNodes.has(sr)) {
-                collectAllMatches(sr, sel, out, seenNodes, depth + 1);
-              }
-            }
-          } catch (_) {}
-        }
-      };
-
       // Guard: never auto-send behind an open confirmation modal (e.g. "Cancel generating response?")
       try {
-        const modals = [];
-        collectAllMatches(
-          document,
+        const modals = collectAllInRoots(
           '[role="dialog"], [role="alertdialog"], mat-dialog-container, dialog[open], [aria-modal="true"]',
-          modals,
-          new Set(),
-          0
+          []
         );
         for (let i = 0; i < modals.length; i++) {
           const m = modals[i];
@@ -549,13 +589,9 @@
       let sent = false;
       try {
         // Never auto-send if generation has already started (visible Stop button present)
-        const stopCandidates = [];
-        collectAllMatches(
-          document,
+        const stopCandidates = collectAllInRoots(
           'button.stop-button, button.stop, .send-button.stop, button[aria-label*="Stop" i], button[aria-label*="停止"]',
-          stopCandidates,
-          new Set(),
-          0
+          []
         );
         for (let i = 0; i < stopCandidates.length; i++) {
           const sb = stopCandidates[i];
@@ -585,8 +621,7 @@
         ];
         let sendBtn = null;
         for (const s of sendSelectors) {
-          const candidates = [];
-          collectAllMatches(document, s, candidates, new Set(), 0);
+          const candidates = collectAllInRoots(s, []);
           for (let i = 0; i < candidates.length; i++) {
             const candidate = candidates[i];
             if (
@@ -604,13 +639,9 @@
           if (sendBtn) break;
         }
         if (!sendBtn) {
-          const icons = [];
-          collectAllMatches(
-            document,
+          const icons = collectAllInRoots(
             'mat-icon[fonticon="send"], mat-icon[data-mat-icon-name="send"], mat-icon[fonticon="arrow_upward"], mat-icon[data-mat-icon-name="arrow_upward"], mat-icon[fonticon="north"], mat-icon[data-mat-icon-name="north"], .send-icon',
-            icons,
-            new Set(),
-            0
+            []
           );
           for (let i = 0; i < icons.length; i++) {
             let cur = icons[i];
@@ -956,7 +987,19 @@
           }
         }
         const jsRes = api.scripting.executeScript(
-          { target: { tabId }, files: ['defaults.js', 'hud.js', 'content.js'] },
+          {
+            target: { tabId },
+            files: [
+              'defaults.js',
+              'src/dom-cache.js',
+              'src/keepalive.js',
+              'src/dom-queries.js',
+              'src/model-guard.js',
+              'src/recovery-flows.js',
+              'hud.js',
+              'content.js'
+            ]
+          },
           () => {
             const hadErr = Boolean(api.runtime && api.runtime.lastError);
             if (onDone) onDone(!hadErr);

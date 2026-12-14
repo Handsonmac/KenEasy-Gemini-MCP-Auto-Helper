@@ -963,6 +963,11 @@ function runTests(test) {
       vm.runInNewContext(code, sandbox, { filename: rel });
     };
     runScript('defaults.js');
+    runScript('src/dom-cache.js');
+    runScript('src/keepalive.js');
+    runScript('src/dom-queries.js');
+    runScript('src/model-guard.js');
+    runScript('src/recovery-flows.js');
     runScript('hud.js');
     runScript('content.js');
 
@@ -1184,7 +1189,16 @@ function runTests(test) {
     sandbox.globalThis = sandbox;
     sandbox.self = sandbox;
 
-    for (const rel of ['defaults.js', 'hud.js', 'content.js']) {
+    for (const rel of [
+      'defaults.js',
+      'src/dom-cache.js',
+      'src/keepalive.js',
+      'src/dom-queries.js',
+      'src/model-guard.js',
+      'src/recovery-flows.js',
+      'hud.js',
+      'content.js'
+    ]) {
       vm.runInNewContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), sandbox, { filename: rel });
     }
 
@@ -1458,7 +1472,16 @@ function runTests(test) {
     };
     sandbox.globalThis = sandbox;
     sandbox.self = sandbox;
-    for (const rel of ['defaults.js', 'hud.js', 'content.js']) {
+    for (const rel of [
+      'defaults.js',
+      'src/dom-cache.js',
+      'src/keepalive.js',
+      'src/dom-queries.js',
+      'src/model-guard.js',
+      'src/recovery-flows.js',
+      'hud.js',
+      'content.js'
+    ]) {
       vm.runInNewContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), sandbox, { filename: rel });
     }
 

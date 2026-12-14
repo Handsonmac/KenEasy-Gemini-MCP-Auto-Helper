@@ -16,7 +16,7 @@
   </p>
 
   <p>
-    <img alt="Version" src="https://img.shields.io/badge/version-v4.1.0-16a34a?logo=googlechrome&logoColor=white">
+    <img alt="Version" src="https://img.shields.io/badge/version-v4.2.0-16a34a?logo=googlechrome&logoColor=white">
     <img alt="Chrome Web Store" src="https://img.shields.io/badge/Chrome_Web_Store-Pending_Review-4285F4?logo=googlechrome&logoColor=white">
     <img alt="Manifest" src="https://img.shields.io/badge/manifest-v3-00aeec">
     <img alt="License" src="https://img.shields.io/badge/license-MIT-27c499">
@@ -24,10 +24,10 @@
 </div>
 
 > [!NOTE]
-> ### ✅ Stable Release (v4.1.0)
-> **KenEasy Gemini MCP Auto Helper v4.1.0** is now officially released!
-> Delivers **Deep Human-Like Anti-Bot Pacing & Protection** (bell-curve randomized reading/reaction delays before Allow & Continue, mid-wait hover warm-up, organic approach pointer paths & off-center clicks, 20s/60s/5min 3-tier burst throttling, exponential error backoff, and instant `anti_bot` circuit breaker on Google unusual-traffic / reCAPTCHA pages), **Silent Audio Anti-Freeze Keepalive** (18Hz inaudible Web Audio track with `?` transparent explainer, `ctx.onstatechange` & async `opGen` lock so Chrome never freezes background tabs after 5 minutes), **Strict Per-Chat vs Global Default Isolation** (independent per-chat Silent Audio, Model/Thinking Level, and all core toggles with `[This chat]` / `[Global]` toast labels), **One-Click GitHub Repository Buttons** in both HUD & Popup, and a **10-Second 4-Step Quick Guide**, verified by **178/178** passing automated &amp; E2E tests.
-> - Customize your Gemini 4 default model, thinking level, reconnect prompt, or per-group keywords anytime in the HUD or wide dashboard popup, or report Gemini UI updates on [GitHub Issues](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/issues).
+> ### ✅ Stable Release (v4.2.0)
+> **KenEasy Gemini MCP Auto Helper v4.2.0** is now officially released with full GitHub Release `.zip` artifacts!
+> Introduces a **6-Module Architecture & Ultra-Low-Latency 20,000-Node Long-Conversation Engine** (incremental `ShadowRootRegistry`, per-scan `ScanContext` memoization, zero-reflow `textContent` pre-filtering, $O(\text{depth})$ older-turn short-circuiting, combined strong-first model selectors, single-pass `MAIN`-world ShadowRoot traversal, and adaptive quiet-foreground scheduling — slashing `getComputedStyle` by **99.7%–99.85%**, `getBoundingClientRect` by **99.6%–99.7%**, `.innerText` reflows by **99.7%–99.93%**, and `querySelectorAll` calls by **75%–95.5%**), alongside **Gemini 4 Presets (`Auto`, `4 Hydrogen`, `4 Neon`, `4 Carbon`, `4 Argon`) & Thinking Level (`Low / Medium / High / XHigh`) Lock**, **Deep Human-Like Anti-Bot Pacing & Instant `anti_bot` Breaker**, **Silent Audio Anti-Freeze Keepalive**, **Strict Per-Chat vs Global Default Isolation**, **One-Click GitHub Shortcuts**, and a **10-Second 4-Step Quick Guide**, verified by **181/181** passing automated &amp; E2E tests.
+> - Customize your Gemini 4 default model (`4 Neon`, `4 Carbon`, `4 Hydrogen`, `4 Argon`, `Auto`), thinking level, reconnect prompt, or per-group keywords anytime in the HUD or wide dashboard popup, or report Gemini UI updates on [GitHub Issues](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/issues).
 > - Star 🌟 and PR contributions are warmly welcomed!
 
 ---
@@ -44,8 +44,8 @@ The extension has been submitted for Chrome Web Store security review. Once appr
 
 Click either link below to **immediately download the `.zip` package with one click**:
 
-- 📦 **[Direct Download: Manual Install Bundle (`KenEasy-Gemini-MCP-Auto-Helper-v4.1.0-manual-install.zip`)](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/download/v4.1.0/KenEasy-Gemini-MCP-Auto-Helper-v4.1.0-manual-install.zip)** (Recommended — extracts to `KenEasy-Gemini-MCP-Auto-Helper/` folder with docs)
-- 🏪 **[Direct Download: Clean Extension Zip (`KenEasy-Gemini-MCP-Auto-Helper-v4.1.0-store.zip`)](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/download/v4.1.0/KenEasy-Gemini-MCP-Auto-Helper-v4.1.0-store.zip)** (Clean root containing `manifest.json`)
+- 📦 **[Direct Download: Manual Install Bundle (`KenEasy-Gemini-MCP-Auto-Helper-v4.2.0-manual-install.zip`)](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/download/v4.2.0/KenEasy-Gemini-MCP-Auto-Helper-v4.2.0-manual-install.zip)** (Recommended — extracts to `KenEasy-Gemini-MCP-Auto-Helper/` folder with docs)
+- 🏪 **[Direct Download: Clean Extension Zip (`KenEasy-Gemini-MCP-Auto-Helper-v4.2.0-store.zip`)](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/download/v4.2.0/KenEasy-Gemini-MCP-Auto-Helper-v4.2.0-store.zip)** (Clean root containing `manifest.json`)
 
 Installation steps:
 1. Click a link above to download the `.zip` file and extract it to a local folder (e.g. `E:\code\KenEasy-Gemini-MCP-Auto-Helper`).
@@ -280,6 +280,11 @@ Yes. Open the **Keyword Detection Manager** card in the right column of the Popu
 ---
 
 ## 📝 Changelog
+
+### [v4.2.0](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/tag/v4.2.0) - 2026-12-14
+- **6-Module Architecture Refactor (`src/`)**: Decomposed the 12,600-line `content.js` into focused, CSP-safe modules (`src/dom-cache.js`, `src/keepalive.js`, `src/dom-queries.js`, `src/model-guard.js`, `src/recovery-flows.js`) synchronized across `manifest.json`, `background.js`, `popup.js`, and all E2E test sandboxes.
+- **20,000-Node Long-Conversation Performance Engine**: Added incremental `ShadowRootRegistry` (0 `querySelectorAll('*')`), per-scan `ScanContext` memoization with post-click cache invalidation, $O(\text{depth})$ older-turn short-circuiting, combined strong-first model switcher & input/send selectors, zero-reflow `textContent` pre-filtering in `detectConnectingStatus` and `hasUserStoppedResponseNotice`, single-pass iterative DFS ShadowRoot traversal in `MAIN`-world executors, and adaptive quiet-foreground scheduling — reducing `getComputedStyle` by **99.7%–99.85%**, `getBoundingClientRect` by **99.6%–99.7%**, `.innerText` reflows by **99.7%–99.93%**, and `querySelectorAll` calls by **75%–95.5%** (**181/181 passing tests**).
+- **Verified Official GitHub Release Artifacts & Gemini 4 (`4 Neon` / `4 Carbon`) Support (Fixes #2)**: Published official `.zip` release bundles on GitHub Releases alongside full Gemini 4 preset & thinking-level recognition (`Auto`, `4 Hydrogen`, `4 Neon`, `4 Carbon`, `4 Argon`).
 
 ### [v4.1.0](CHANGELOG.md) - 2026-12-13
 - **Narrow Window / Split-Screen / High-Zoom Model-Switcher Resilience**: Automatically pauses model checks (`modelDeferredNarrow`) with zero failure count when narrow viewports (`≤960px`), post-`resize` reflows, or responsive CSS hide Gemini's model button (never falsely tripping `ERR` or blocking Auto-Allow/Continue; auto-resumes on widen); recognizes Gemini 4 upward arrows (`^`), compact icon-only/truncated/hidden-span pills, dual desktop+mobile switchers, and narrow bottom sheets while strictly excluding Send/Stop/Mic/Upload/Tools/Sidebar/Avatar controls.

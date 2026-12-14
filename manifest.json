@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "KenEasy Gemini MCP Auto Helper",
-  "version": "4.1.0",
-  "description": "Google Gemini MCP 自动化助手 v4.1.0：深度拟人防风控（随机阅读反应延迟、拟人鼠标轨迹、异常流量/人机验证瞬间停机）、静音保活防 Chrome 5 分钟冻结、本对话与全局默认彻底隔离、一键直达 GitHub 与 10 秒上手教程。",
+  "version": "4.2.0",
+  "description": "Google Gemini MCP 自动化助手 v4.2.0：6 模块架构重构与 20,000 节点长对话零卡顿引擎（重排与样式计算降幅 >99.7%）、Gemini 4 全系模型（Neon/Carbon/Hydrogen/Argon）与思考等级锁定、深度拟人防风控、静音防休眠保活及严格单对话隔离。",
   "permissions": [
     "storage",
     "tabs",
@@ -37,6 +37,11 @@
       ],
       "js": [
         "defaults.js",
+        "src/dom-cache.js",
+        "src/keepalive.js",
+        "src/dom-queries.js",
+        "src/model-guard.js",
+        "src/recovery-flows.js",
         "hud.js",
         "content.js"
       ],

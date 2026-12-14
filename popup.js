@@ -822,7 +822,19 @@
             if (cssRes && typeof cssRes.catch === 'function') cssRes.catch(() => {});
           }
           const jsRes = api.scripting.executeScript(
-            { target: { tabId: tab.id }, files: ['defaults.js', 'hud.js', 'content.js'] },
+            {
+              target: { tabId: tab.id },
+              files: [
+                'defaults.js',
+                'src/dom-cache.js',
+                'src/keepalive.js',
+                'src/dom-queries.js',
+                'src/model-guard.js',
+                'src/recovery-flows.js',
+                'hud.js',
+                'content.js'
+              ]
+            },
             () => {
               const hadErr = Boolean(api.runtime && api.runtime.lastError);
               if (!hadErr) anySuccess = true;

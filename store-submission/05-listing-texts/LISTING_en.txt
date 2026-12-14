@@ -8,17 +8,17 @@ KenEasy Gemini MCP Auto Helper
 ============================================================
 2. Summary / Short Description (max 132 chars)
 ============================================================
-v4.1.0 human anti-bot pacing, silent audio anti-freeze, per-chat isolation, Gemini 4 model/thinking lock, GitHub button & 10s guide.
+v4.2.0 20k-node zero-lag engine, Gemini 4 (Neon/Carbon/Hydrogen/Argon) & thinking lock, anti-bot pacing, silent audio & per-chat isolation.
 
 ============================================================
 3. Detailed Description (Paste everything below into description box)
 ============================================================
 KenEasy Gemini MCP Auto Helper is an open-source productivity extension engineered exclusively for Google Gemini (gemini.google.com).
 
-It automates repetitive MCP (Model Context Protocol) tool permission dialogs and continue action chips while keeping sessions natural and safe. v4.1.0 introduces **Deep Human-Like Anti-Bot Pacing & Instant Unusual-Traffic Breaker**, **Silent Audio Anti-Freeze Keepalive**, **Strict Per-Chat vs Global Default Isolation**, **One-Click GitHub Shortcuts**, and a **10-Second 4-Step Quick Guide**.
+It automates repetitive MCP (Model Context Protocol) tool permission dialogs and continue action chips while keeping sessions natural, fast, and safe. v4.2.0 delivers a **6-Module Architecture & 20,000-Node Zero-Lag Engine** (>99.7% fewer style/layout reflows in long chats), full **Gemini 4 (`Auto / 4 Hydrogen / 4 Neon / 4 Carbon / 4 Argon`) & Thinking Level Lock**, **Deep Human-Like Anti-Bot Pacing & Instant Unusual-Traffic Breaker**, **Silent Audio Anti-Freeze Keepalive**, **Strict Per-Chat vs Global Default Isolation**, **One-Click GitHub Shortcuts**, and a **10-Second 4-Step Quick Guide**.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✨ KEY FEATURES (V4.1.0)
+✨ KEY FEATURES (V4.2.0)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 🛡️ 0. DEEP HUMAN-LIKE ANTI-BOT PACING & INSTANT BREAKER 🆕

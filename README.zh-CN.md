@@ -16,7 +16,7 @@
   </p>
 
   <p>
-    <img alt="Version" src="https://img.shields.io/badge/version-v4.1.0-16a34a?logo=googlechrome&logoColor=white">
+    <img alt="Version" src="https://img.shields.io/badge/version-v4.2.0-16a34a?logo=googlechrome&logoColor=white">
     <img alt="Chrome Web Store" src="https://img.shields.io/badge/Chrome_Web_Store-Pending_Review-4285F4?logo=googlechrome&logoColor=white">
     <img alt="Manifest" src="https://img.shields.io/badge/manifest-v3-00aeec">
     <img alt="License" src="https://img.shields.io/badge/license-MIT-27c499">
@@ -24,10 +24,10 @@
 </div>
 
 > [!NOTE]
-> ### ✅ v4.1.0 正式发布版
-> **KenEasy Gemini MCP Auto Helper v4.1.0** 现已正式发布！
-> 全新升级 **深度拟人防风控引擎**（钟形随机反应与按字数阅读停顿、点击前自然悬停预热、偏心鼠标逼近轨迹与释放微偏移、20秒/60秒/5分钟三级防突发节流、报错指数随机退避，以及命中 Google 异常流量 / reCAPTCHA 时 0 秒瞬间停机保护）、**🔊 静音防休眠保活音轨**（18Hz 完全无声 Web Audio 音轨绕过 Chrome 5 分钟后台冻结，带 `?` 图标说明、自动重连与并发代数锁）、**本对话 vs 全局默认彻底隔离**（静音防休眠、模型/思考等级与所有核心开关互不串台，切开关带 `[本对话]`/`[全局默认]` 提示）、**HUD & Popup 一键打开 GitHub 按钮** 与 **10 秒 4 步极简上手教程**，全部 **178/178** 项自动化与端到端测试稳定通过。
-> - 可在悬浮窗或宽屏设置面板中一键切换 Gemini 4 模型、思考等级、续接话术与各分组检测关键词，欢迎前往 [GitHub Issues](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/issues) 反馈。
+> ### ✅ v4.2.0 正式发布版
+> **KenEasy Gemini MCP Auto Helper v4.2.0** 现已正式发布并提供完整 GitHub Release 一键下载包！
+> 本版本完成 **6 模块清晰架构拆分与 20,000 节点长对话零卡顿引擎**（增量 `ShadowRootRegistry`、单次扫描 `ScanContext` 缓存引擎、零重排 `textContent` 前置过滤、历史轮次 O(depth) 短路、模型与输入框选择器合并短路、MAIN 世界单次 ShadowRoot 采集及前台静默自适应降频调度 — 实测 20,000+ 节点长对话中 `getComputedStyle` 骤降 **99.7%–99.85%**、`getBoundingClientRect` 骤降 **99.6%–99.7%**、`.innerText` 强制重排骤降 **99.7%–99.93%**、`querySelectorAll` 骤降 **75%–95.5%**），并完整集成 **Gemini 4 全系模型（`Auto / 4 Hydrogen / 4 Neon / 4 Carbon / 4 Argon`）与思考等级（`Low / Medium / High / XHigh`）锁定**、**深度拟人防风控引擎**、**🔊 静音防休眠保活音轨**、**本对话 vs 全局默认彻底隔离**、**一键 GitHub 按钮** 与 **10 秒 4 步极简上手教程**，全部 **181/181** 项自动化与性能预算测试稳定通过。
+> - 可在悬浮窗或宽屏设置面板中一键切换 Gemini 4 模型（`4 Neon` / `4 Carbon` / `4 Hydrogen` / `4 Argon` / `Auto`）、思考等级、续接话术与各分组检测关键词，欢迎前往 [GitHub Issues](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/issues) 反馈。
 > - 欢迎各位开发者 Star 🌟 与提交 PR，共同完善 Gemini 网页端自动化生态！
 
 ---
@@ -44,8 +44,8 @@
 
 直接点击下方任意一个下载链接即可**一键自动下载 `.zip` 安装包**：
 
-- 📦 **[点击直接下载：手动安装完整包 (`KenEasy-Gemini-MCP-Auto-Helper-v4.1.0-manual-install.zip`)](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/download/v4.1.0/KenEasy-Gemini-MCP-Auto-Helper-v4.1.0-manual-install.zip)**（推荐，解压后含 `KenEasy-Gemini-MCP-Auto-Helper` 文件夹及说明文档）
-- 🏪 **[点击直接下载：纯净扩展包 (`KenEasy-Gemini-MCP-Auto-Helper-v4.1.0-store.zip`)](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/download/v4.1.0/KenEasy-Gemini-MCP-Auto-Helper-v4.1.0-store.zip)**（解压即根目录 `manifest.json`）
+- 📦 **[点击直接下载：手动安装完整包 (`KenEasy-Gemini-MCP-Auto-Helper-v4.2.0-manual-install.zip`)](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/download/v4.2.0/KenEasy-Gemini-MCP-Auto-Helper-v4.2.0-manual-install.zip)**（推荐，解压后含 `KenEasy-Gemini-MCP-Auto-Helper` 文件夹及说明文档）
+- 🏪 **[点击直接下载：纯净扩展包 (`KenEasy-Gemini-MCP-Auto-Helper-v4.2.0-store.zip`)](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/download/v4.2.0/KenEasy-Gemini-MCP-Auto-Helper-v4.2.0-store.zip)**（解压即根目录 `manifest.json`）
 
 安装步骤：
 1. 点击上方链接下载 `.zip` 压缩包并解压到本地目录（例如 `E:\code\KenEasy-Gemini-MCP-Auto-Helper`）。
@@ -277,6 +277,11 @@ popup.js, popup.html, popup.css
 ---
 
 ## 📝 更新记录
+
+### [v4.2.0](https://github.com/ngiken/KenEasy-Gemini-MCP-Auto-Helper/releases/tag/v4.2.0) - 2026-12-14
+- **6 模块清晰架构拆分（`src/`）**：将 12,600+ 行的 `content.js` 拆分为职责清晰、严格遵循 Trusted Types CSP 的核心模块（`src/dom-cache.js`、`src/keepalive.js`、`src/dom-queries.js`、`src/model-guard.js`、`src/recovery-flows.js`），同步更新 `manifest.json`、`background.js`、`popup.js` 与全部 E2E 测试沙箱。
+- **20,000 节点长对话零卡顿性能优化**：落地增量 `ShadowRootRegistry`（0 次 `querySelectorAll('*')`）、单次扫描 `ScanContext` 缓存与点击后自动失效、历史轮次 O(depth) 短路、模型切换器/输入框/发送键选择器合并短路、`detectConnectingStatus` 与 `hasUserStoppedResponseNotice` 零重排前置过滤、MAIN 世界迭代 DFS 单次采集 ShadowRoot 及前台静默降频调度 — `getComputedStyle` 骤降 **99.7%–99.85%**、`getBoundingClientRect` 骤降 **99.6%–99.7%**、`.innerText` 重排骤降 **99.7%–99.93%**、`querySelectorAll` 骤降 **75%–95.5%**（**181/181 全通过**）。
+- **正式发布 GitHub Release 安装包与 Gemini 4（`4 Neon` / `4 Carbon`）完整支持（Fixes #2）**：正式上传 v4.2.0 双版本 zip 附件至 GitHub Releases，彻底解决旧版链接 404 问题，并提供最新 Gemini 4 全系模型与思考等级精准识别。
 
 ### [v4.1.0](CHANGELOG.md) - 2026-12-13
 - **窄屏 / 分屏 / 高缩放模型按钮自适应防护**：检测到窗口过窄（`≤960px`）、缩放缓冲期内或 DOM（含 Shadow DOM）存在响应式隐藏的 switcher 时自动进入温和暂缓状态（清零失败计数，绝不误触发 `ERR` 熔断、绝不阻断自动允许/继续，拉宽后自动恢复）；支持 Gemini 4 向上箭头 `^`、纯图标/截断/隐藏文案胶囊、桌面+移动双切换器优选及窄屏底部抽屉，并严格排除发送键 `↑`、Stop、麦克风、上传 `+`、Tools、侧边栏与账号头像。

@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [4.2.0] - 2026-12-14
+
+### ⚡ 6-Module Architecture Refactor, 20,000-Node Long-Conversation Performance Overhaul & Official GitHub Release Artifacts (`manifest.json`, `src/dom-cache.js`, `src/keepalive.js`, `src/dom-queries.js`, `src/model-guard.js`, `src/recovery-flows.js`, `content.js`, `background.js`, `popup.js`, `tests/test_performance_benchmark.js`)
+- **Clean 6-Module Decomposition (`src/*` + `content.js`)**:
+  - Split the 12,645-line monolithic `content.js` into five dedicated, browser-global & CommonJS compatible, Trusted-Types CSP-safe modules:
+    - `src/dom-cache.js`: Incremental `ShadowRootRegistry`, per-scan `ScanContext` memoization (`getComputedStyle`, `getBoundingClientRect`, 3-state ancestor visibility chain, `isIgnoredAncestor`, `qsaCache`, turn text snapshots, older-turn O(depth) `Set`/`WeakMap`), and zero-reflow `readNodeTextFast`.
+    - `src/keepalive.js`: Standalone `SilentAudioKeepalive` 18Hz Web Audio anti-freeze engine.
+    - `src/dom-queries.js`: Unified DOM queries, clickable button collection, human-paced pointer/input executors, and standalone error/retry detectors.
+    - `src/model-guard.js`: Gemini 4 (`Auto`, `4 Hydrogen`, `4 Neon`, `4 Carbon`, `4 Argon`) + Thinking Level (`Low / Medium / High / XHigh`) switcher detection and `ModelGuardMixin` state machine.
+    - `src/recovery-flows.js`: Stall monitoring, auto-recovery, anti-bot/error recovery, and missing-chip auto-continue `RecoveryFlowsMixin`.
+  - Synchronized module script order across `manifest.json`, `background.js` (`injectIntoTab`), `popup.js` (`injectIntoTabs`), and all VM sandbox test harnesses.
+- **20,000-Node Long-Conversation Hotspot Elimination (Benchmarked)**:
+  - **Zero `querySelectorAll('*')`**: Replaced full-tree wildcard scans with incremental `ShadowRootRegistry` in `content.js` and single-pass iterative child DFS in `background.js` (`mainWorldClickByToken` & `mainWorldFillPromptByToken`).
+  - **Older-Turn O(depth) Short-Circuit**: `collectClickableElements()` and `findStandaloneErrorWithReload()` skip historical Copy/Share buttons inside older turns before calling `isElementVisible()` / `isStopButtonElement()` / `isRetryButtonElement()`, cutting `getComputedStyle` from `1,444 → 4` (-99.7%) and `getBoundingClientRect` from `242 → 1` (-99.6%) in idle scans.
+  - **Combined Strong-First Selectors & O(N) Deduplication**: Combined `MODEL_SWITCHER_SELECTORS` (strong-first short-circuit), `MODEL_MENU_CONTAINER_SELECTORS`, `MODEL_SWITCHER_DOM_PRESENCE_SELECTORS`, `PROMPT_INPUT_SELECTORS`, and `SEND_BUTTON_SELECTORS`; memoized `findStopButton()` per scan; upgraded `getUserQueries()` top-level filtering from $O(N^2)$ to $O(N)$.
+  - **Zero-Reflow Pre-Filtering**: `detectConnectingStatus()` pre-checks cached `latestTurn` `textContent` before scanning 500+ streaming `<span>` nodes (cutting streaming `getComputedStyle` from `3,236 → 5`, -99.85%, and `.innerText` reflows from `630 → 2`, -99.68%); `hasUserStoppedResponseNotice()` scans only explicit stop selectors + `latestTurn` (when relevant) + trailing sibling subtrees instead of full-document `p, span, div` (cutting idle `.innerText` reflows from `1,376 → 1`, -99.93%).
+  - **Post-Click Cache Invalidation & Adaptive Quiet-Foreground Scheduling**: Added `invalidateScanContext()` right after synchronous `clickFn` calls in `content.js` and `src/model-guard.js` so post-click DOM verification never reads stale scan caches; quiet observed foreground tabs automatically calm heartbeat fallback from 1.2s to 4.5s and skip redundant `GMAH_BG_TICK` scans while keeping `MutationObserver` and background responsiveness instant.
+- **Official GitHub Release Artifacts & Issue #2 Resolution (Fixes #2)**:
+  - Packaged updated `v4.2.0` manual-install and store `.zip` archives including `src/` with POSIX forward-slash paths, published on GitHub Releases, and verified **181/181** passing automated, E2E, and 20,000-node performance budget tests.
+
+---
+
 ## [4.1.0] - 2026-12-13
 
 ### 🛡️ Deep Human-Like Anti-Bot Pacing, Silent Audio Keepalive, Strict Per-Chat Isolation, GitHub Shortcuts & 10-Second Quick Guide (`manifest.json`, `defaults.js`, `content.js`, `background.js`, `hud.js`, `hud.css`, `popup.html`, `popup.js`, `popup.css`, `tests/test_v40_silent_audio_and_onboarding.js`)
